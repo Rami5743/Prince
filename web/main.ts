@@ -41,7 +41,7 @@ import {
 import { Chrome } from './chrome.ts';
 import { stringsFor } from './strings.ts';
 import {
-  snapshot, restore, readSlot, writeSlot, type SaveGame,
+  snapshot, restore, readable, readSlot, writeSlot, type SaveGame,
 } from './savegame.ts';
 
 const DATA_URL =
@@ -1398,6 +1398,25 @@ async function boot(): Promise<void> {
   async function loadGame(slot: number): Promise<boolean> {
     const save: SaveGame | null = readSlot(slot);
     if (!save) return false;
+    await loadSave(save);
+    return true;
+  }
+
+  /** A release changed in the panel and the page came back: where it was. */
+  const CARRY_KEY = 'prince.carry';
+  function takeCarry(): { save: SaveGame | null } | null {
+    try {
+      const text = sessionStorage.getItem(CARRY_KEY);
+      sessionStorage.removeItem(CARRY_KEY);
+      if (text === null) return null;
+      const raw = JSON.parse(text) as { save?: unknown };
+      return { save: readable(raw.save) ? raw.save : null };
+    } catch {
+      return null;
+    }
+  }
+
+  async function loadSave(save: SaveGame): Promise<void> {
     await changeScene(async () => {
       const index = views.findIndex(
         (v) => v.kind === 'level' && v.level === save.level,
@@ -1420,7 +1439,6 @@ async function boot(): Promise<void> {
        */
       game?.drawRoomNow(game.kid.room);
     });
-    return true;
   }
 
   /**
@@ -1846,7 +1864,20 @@ async function boot(): Promise<void> {
       if (picture === 'high') prefetchKid();
       relabelTheGame();
     },
-    reload: () => window.location.reload(),
+    reload: (fromPanel) => {
+      // From the panel the game is under way: what is on the screen is
+      // written down for the page that comes back -- the level in
+      // progress as a save, or nothing, which means the title -- and
+      // the opening page is not shown again.
+      if (fromPanel) {
+        try {
+          const save = game && !game.isDemo && views[current]?.kind === 'level'
+            ? snapshot() : null;
+          sessionStorage.setItem(CARRY_KEY, JSON.stringify({ save }));
+        } catch { /* storage refused: the page comes back at the start */ }
+      }
+      window.location.reload();
+    },
     music: (value) => {
       // The voice -- the shape the hardware's voice had -- and which
       // sound wins a tick. The tables live in the renderer and the
@@ -1881,8 +1912,18 @@ async function boot(): Promise<void> {
    * is running. A test that wants to watch the page wait for a
    * gesture watches `__princeWaitingForSound` instead.
    */
+  /**
+   * The page was loaded again by a release changed in the panel: the
+   * opening page was seen already, and the level that was being played
+   * goes on where it was. The gesture that let the page sound did not
+   * survive the reload, so a key or a tap is asked for first.
+   */
+  const taken = takeCarry();
+  const carried = POTION_PAGE ? null : taken;
+  if (carried) chrome.dismissOpening();
   await waitUntilThePageCanSound();
   if (POTION_PAGE) await select(levelView(POTION_LEVEL_NUMBER));
+  else if (carried?.save) await loadSave(carried.save);
   else await restartGame();
   w.__princeReady = true;
 }

@@ -46,6 +46,13 @@ beforeAll(async () => {
   page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
+  // 1.4's artwork, so that the enhanced picture -- which is offered in
+  // 1.4 alone -- is the picture half and moves without a reload.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('prince.settings.v2', JSON.stringify({ graphics: '1.4' }));
+    } catch { /* a private window */ }
+  });
   await page.goto(`http://localhost:${PORT}/web/index.html`, { waitUntil: 'load' });
   await page.waitForFunction('window.__princeReady === true', null, { timeout: 30000 });
   await page.evaluate(() => (window as unknown as {
@@ -277,20 +284,20 @@ describe('the game text, in the page', () => {
       const c = document.getElementById('screen') as HTMLCanvasElement;
       return { width: c.width, rendering: getComputedStyle(c).imageRendering };
     });
-    await set('graphics', 'original');
+    await set('graphics', '1.4');
     await set('text', 'high');
     expect(await look(), 'crisp words, the original picture')
       .toEqual({ width: 320, rendering: 'pixelated' });
     expect((await strip()).lit, 'and still no bitmap words').toBe(0);
 
     await set('text', 'original');
-    await set('graphics', 'high');
+    await set('graphics', 'high-1.4');
     const big = await look();
     expect(big.width, 'the picture is upscaled').toBeGreaterThan(320);
     expect(big.rendering).not.toBe('pixelated');
     expect((await strip()).lit, 'and the words are still the bitmap font')
       .toBeGreaterThan(50);
-    await set('graphics', 'original');
+    await set('graphics', '1.4');
   });
 
   it('says nothing to the console through any of it', () => {

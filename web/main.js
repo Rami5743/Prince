@@ -15647,16 +15647,16 @@ var DEFAULTS = {
 var CHOICES = {
   language: ["en", "he"],
   text: ["original", "high"],
-  graphics: ["original", "1.4", "high", "high-1.4"],
+  graphics: ["original", "1.4", "high-1.4"],
   music: ["original", "1.3", "high", "high-1.3"],
   map: ["original", "4d"],
   aspect: ["original-4-3", "square-pixels"]
 };
 function graphicsPicture(graphics) {
-  return graphics === "high" || graphics === "high-1.4" ? "high" : "original";
+  return graphics === "high-1.4" ? "high" : "original";
 }
 function graphicsRelease(graphics) {
-  return graphics === "1.4" || graphics === "high-1.4" ? "1.4" : "1.0";
+  return graphics === "original" ? "1.0" : "1.4";
 }
 function musicVoice(music) {
   return music === "high" || music === "high-1.3" ? "high" : "original";
@@ -15675,19 +15675,17 @@ function fromV1(raw) {
   delete out2.quality;
   out2.text = high ? "high" : "original";
   const r14 = old.graphics === "1.4";
-  out2.graphics = high ? r14 ? "high-1.4" : "high" : r14 ? "1.4" : "original";
+  out2.graphics = high ? "high-1.4" : r14 ? "1.4" : "original";
   out2.music = high ? r13 ? "high-1.3" : "high" : r13 ? "1.3" : "original";
   return out2;
 }
-function foldArtwork(raw) {
+function foldGraphics(raw) {
   if (typeof raw !== "object" || raw === null) return {};
   const old = raw;
-  if (!("artwork" in old)) return old;
   const out2 = { ...old };
   delete out2.artwork;
-  if (old.artwork === "1.4") {
-    out2.graphics = old.graphics === "high" ? "high-1.4" : "1.4";
-  }
+  if (old.graphics === "high") out2.graphics = "high-1.4";
+  else if (old.artwork === "1.4" && old.graphics !== "high-1.4") out2.graphics = "1.4";
   return out2;
 }
 function clean(raw) {
@@ -15734,7 +15732,7 @@ var SettingsStore = class {
 function read() {
   try {
     const text2 = window.localStorage.getItem(KEY);
-    if (text2 !== null) return foldArtwork(JSON.parse(text2));
+    if (text2 !== null) return foldGraphics(JSON.parse(text2));
     const old = window.localStorage.getItem(KEY_V1);
     return old === null ? {} : fromV1(JSON.parse(old));
   } catch {
@@ -15769,7 +15767,6 @@ var EN = {
   textHigh: "Crisp",
   graphicsOriginal: "As released (1.0)",
   graphics14: "Version 1.4",
-  graphicsHigh: "Enhanced (1.0)",
   graphicsHigh14: "Enhanced (1.4)",
   original: "Original",
   mapOriginal: "The game's own",
@@ -15860,7 +15857,6 @@ var HE = {
   textHigh: "\u05D7\u05D3",
   graphicsOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
   graphics14: "\u05D2\u05E8\u05E1\u05D4 1.4",
-  graphicsHigh: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.0)",
   graphicsHigh14: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.4)",
   original: "\u05DE\u05E7\u05D5\u05E8\u05D9\u05EA",
   mapOriginal: "\u05E9\u05DC \u05D4\u05DE\u05E9\u05D7\u05E7 \u05E2\u05E6\u05DE\u05D5",
@@ -16322,9 +16318,6 @@ var Chrome = class {
       const option = document.createElement("option");
       option.value = value;
       option.textContent = this.optionOf(key, value);
-      if (!opening && key === "graphics" && graphicsRelease(value) !== this.loadedRelease) {
-        option.disabled = true;
-      }
       select.append(option);
     }
     select.value = this.settings.get(key);
@@ -16337,8 +16330,8 @@ var Chrome = class {
       if (key === "text") this.hooks.text(value);
       if (key === "graphics") this.hooks.graphics(value);
       if (key === "music") this.hooks.music(value);
-      if (opening && (this.settings.get("map") !== this.loadedMap || graphicsRelease(this.settings.get("graphics")) !== this.loadedRelease)) {
-        this.hooks.reload();
+      if (this.settings.get("map") !== this.loadedMap || graphicsRelease(this.settings.get("graphics")) !== this.loadedRelease) {
+        this.hooks.reload(!opening);
       }
     };
     label.append(name, select);
@@ -16369,8 +16362,6 @@ var Chrome = class {
       switch (value) {
         case "1.4":
           return this.s.graphics14;
-        case "high":
-          return this.s.graphicsHigh;
         case "high-1.4":
           return this.s.graphicsHigh14;
         default:
@@ -17086,7 +17077,7 @@ async function boot() {
     if (!game) return;
     const v = views[current];
     const was = v.kind === "level" ? v.level : 1;
-    const carried = {
+    const carried2 = {
       ticks: game.remainingTicks,
       sword: game.hasSword,
       // The flasks he has found.
@@ -17115,12 +17106,12 @@ async function boot() {
     }
     const arrive = async () => {
       await waitForSound();
-      await select(next, { seamless: carried.seamless });
+      await select(next, { seamless: carried2.seamless });
       if (!game) return;
-      game.remainingTicks = carried.ticks;
-      game.hasSword = carried.sword || game.hasSword;
-      game.beginningHitPoints = carried.lives;
-      if (carried.seamless) game.carryHitPoints(carried.hp, carried.lives);
+      game.remainingTicks = carried2.ticks;
+      game.hasSword = carried2.sword || game.hasSword;
+      game.beginningHitPoints = carried2.lives;
+      if (carried2.seamless) game.carryHitPoints(carried2.hp, carried2.lives);
       watchRoom = null;
     };
     if (CutscenePlayer.hasCutsceneFor(level)) {
@@ -17185,6 +17176,22 @@ async function boot() {
   async function loadGame(slot2) {
     const save = readSlot(slot2);
     if (!save) return false;
+    await loadSave(save);
+    return true;
+  }
+  const CARRY_KEY = "prince.carry";
+  function takeCarry() {
+    try {
+      const text2 = sessionStorage.getItem(CARRY_KEY);
+      sessionStorage.removeItem(CARRY_KEY);
+      if (text2 === null) return null;
+      const raw = JSON.parse(text2);
+      return { save: readable(raw.save) ? raw.save : null };
+    } catch {
+      return null;
+    }
+  }
+  async function loadSave(save) {
     await changeScene(async () => {
       const index = views.findIndex(
         (v) => v.kind === "level" && v.level === save.level
@@ -17196,7 +17203,6 @@ async function boot() {
       pressedSinceStep.clear();
       game?.drawRoomNow(game.kid.room);
     });
-    return true;
   }
   let beganFromOpening = null;
   const openingGesture = new Promise((resolve) => {
@@ -17433,7 +17439,16 @@ async function boot() {
       if (picture === "high") prefetchKid();
       relabelTheGame();
     },
-    reload: () => window.location.reload(),
+    reload: (fromPanel) => {
+      if (fromPanel) {
+        try {
+          const save = game && !game.isDemo && views[current]?.kind === "level" ? snapshot() : null;
+          sessionStorage.setItem(CARRY_KEY, JSON.stringify({ save }));
+        } catch {
+        }
+      }
+      window.location.reload();
+    },
     music: (value) => {
       if (sound) sound.quality = musicVoice(value);
       setSoundRelease(musicRelease(value));
@@ -17453,8 +17468,12 @@ async function boot() {
   if (POTION_PAGE) chrome.dismissOpening();
   w.__princeDismissOpening = () => chrome.dismissOpening();
   w.__princeSettings = () => ({ ...settings.all });
+  const taken = takeCarry();
+  const carried = POTION_PAGE ? null : taken;
+  if (carried) chrome.dismissOpening();
   await waitUntilThePageCanSound();
   if (POTION_PAGE) await select(levelView(POTION_LEVEL_NUMBER));
+  else if (carried?.save) await loadSave(carried.save);
   else await restartGame();
   w.__princeReady = true;
 }

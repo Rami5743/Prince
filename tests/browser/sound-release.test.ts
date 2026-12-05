@@ -98,9 +98,11 @@ describe('the release the page plays', () => {
   }, 120_000);
 
   it('does not move when the text or the graphics do', async () => {
-    const page = await open({ music: '1.3' });
+    // Loaded with 1.4's artwork, so the enhanced picture is the picture
+    // half alone and moves without loading the page again.
+    const page = await open({ music: '1.3', graphics: '1.4' });
     await page.selectOption('#settings-fields #setting-text', 'high');
-    await page.selectOption('#settings-fields #setting-graphics', 'high');
+    await page.selectOption('#settings-fields #setting-graphics', 'high-1.4');
     expect(await release(page)).toBe('1.3');
     await page.close();
   }, 120_000);
@@ -127,58 +129,112 @@ describe('the release the page plays', () => {
   }, 120_000);
 
   /**
-   * The artwork was a menu of its own beside `graphics` for one
-   * version of the store, under the same key. It is one menu now, and
-   * a player who had chosen 1.4 keeps it.
+   * Two older shapes of the store, under the same key: the artwork as a
+   * menu of its own beside `graphics`, and `graphics: high`, the
+   * enhanced picture over 1.0's artwork, which is offered no more.
+   * Enhanced stays enhanced, and 1.4 stays 1.4.
    */
-  it('folds a stored artwork choice into the graphics menu', async () => {
-    const page = await open({ graphics: 'high', artwork: '1.4' });
-    const value = await page.evaluate(() => (document.querySelector(
-      '#opening-fields #setting-graphics') as HTMLSelectElement).value);
-    expect(value).toBe('high-1.4');
-    // The panel offers only the release the page was loaded with: a
-    // level's sprites are built once when it loads.
+  it('folds the older graphics values into the one menu', async () => {
+    const valueOf = async (stored: Record<string, string>): Promise<string> => {
+      const page = await open(stored);
+      const value = await page.evaluate(() => (document.querySelector(
+        '#opening-fields #setting-graphics') as HTMLSelectElement).value);
+      await page.close();
+      return value;
+    };
+    expect(await valueOf({ graphics: 'high', artwork: '1.4' })).toBe('high-1.4');
+    expect(await valueOf({ graphics: 'high', artwork: 'original' })).toBe('high-1.4');
+    expect(await valueOf({ graphics: 'original', artwork: '1.4' })).toBe('1.4');
+    expect(await valueOf({ graphics: 'original', artwork: 'original' })).toBe('original');
+  }, 120_000);
+
+  it('offers three graphics values, the enhanced one in 1.4 alone', async () => {
+    const page = await open({});
     const offered = await page.evaluate(() => [...(document.querySelector(
       '#settings-fields #setting-graphics') as HTMLSelectElement).options]
-      .map((o) => `${o.value}:${o.disabled ? 'off' : 'on'}`));
-    expect(offered).toEqual(['original:off', '1.4:on', 'high:off', 'high-1.4:on']);
+      .map((o) => `${o.value}:${o.textContent}:${o.disabled ? 'off' : 'on'}`));
+    expect(offered).toEqual([
+      'original:As released (1.0):on', '1.4:Version 1.4:on', 'high-1.4:Enhanced (1.4):on',
+    ]);
     await page.close();
   }, 120_000);
 
-  /**
-   * A release chosen on the opening page is read when the page loads,
-   * so choosing one the page was not loaded with loads it again -- and
-   * comes back with the choice, because it is already stored. Moving
-   * the picture half alone does not.
-   */
-  it('loads the page again when the opening page changes the release', async () => {
-    // Seeded once, not on every load, so the reload reads what was chosen.
+  /** Storage seeded once, not on every load, so a reload reads what was chosen. */
+  async function seededOnce(graphics: string) {
     const page = await browser.newPage();
-    await page.addInitScript(() => {
+    await page.addInitScript((g) => {
       try {
         if (sessionStorage.getItem('seeded')) return;
         sessionStorage.setItem('seeded', '1');
         localStorage.removeItem('prince.settings.v1');
-        localStorage.setItem('prince.settings.v2', JSON.stringify({ graphics: 'original' }));
+        localStorage.setItem('prince.settings.v2', JSON.stringify({ graphics: g }));
       } catch { /* a private window */ }
-    });
+    }, graphics);
     await page.goto(`${base}/web/index.html`, { waitUntil: 'load' });
-    await page.waitForFunction(() => document.querySelector(
-      '#opening-fields #setting-graphics') !== null, null, { timeout: 30_000 });
-    const navigations: string[] = [];
-    page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations.push(f.url()); });
-    await page.selectOption('#opening-fields #setting-graphics', 'high');
+    await page.waitForFunction('window.__princeReady === true', null, { timeout: 30_000 });
+    return page;
+  }
+  /** A change that loads the page, made without Playwright retrying it across the reload. */
+  const pickAndReload = async (page: import('playwright').Page, where: string,
+    value: string): Promise<void> => {
+    const loaded = page.waitForEvent('load', { timeout: 30_000 });
+    await page.evaluate(([w, v]) => {
+      const select = document.querySelector(`${w} #setting-graphics`) as HTMLSelectElement;
+      select.value = v!;
+      select.dispatchEvent(new Event('change'));
+    }, [where, value]);
+    await loaded;
+    await page.waitForFunction('window.__princeReady === true', null, { timeout: 30_000 });
+  };
+  const graphicsNow = (page: import('playwright').Page, where: string): Promise<string> =>
+    page.evaluate((w) => (document.querySelector(
+      `${w} #setting-graphics`) as HTMLSelectElement).value, where);
+
+  /**
+   * A release is read when the page loads, so choosing one the page was
+   * not loaded with loads it again -- and it comes back with the
+   * choice, because it is already stored. Moving the picture half alone
+   * does not.
+   */
+  it('loads the page again when the opening page changes the release', async () => {
+    const page = await seededOnce('1.4');
+    let loads = 0;
+    page.on('load', () => { loads++; });
+    await page.selectOption('#opening-fields #setting-graphics', 'high-1.4');
     await page.waitForTimeout(500);
-    expect(navigations).toEqual([]);
-    await Promise.all([
-      page.waitForEvent('load', { timeout: 30_000 }),
-      page.selectOption('#opening-fields #setting-graphics', 'high-1.4'),
-    ]);
-    await page.waitForFunction(() => document.querySelector(
-      '#opening-fields #setting-graphics') !== null, null, { timeout: 30_000 });
-    const value = await page.evaluate(() => (document.querySelector(
-      '#opening-fields #setting-graphics') as HTMLSelectElement).value);
-    expect(value).toBe('high-1.4');
+    expect(loads, 'the picture half is live').toBe(0);
+    await pickAndReload(page, '#opening-fields', 'original');
+    expect(await graphicsNow(page, '#opening-fields')).toBe('original');
+    expect(await page.evaluate(() => document.getElementById('opening')?.hidden),
+      'the opening page is shown again: the game had not begun').toBe(false);
+    await page.close();
+  }, 120_000);
+
+  /**
+   * From the panel the game is under way, so the level that was being
+   * played comes back where it was, and the opening page is not shown
+   * again.
+   */
+  it('carries the game in progress across a release changed in the panel', async () => {
+    const page = await seededOnce('original');
+    await page.evaluate(() => (window as never as {
+      __princeDismissOpening(): void; __princeGoToLevel(n: number): void;
+    }).__princeDismissOpening());
+    await page.evaluate(() => (window as never as {
+      __princeGoToLevel(n: number): void;
+    }).__princeGoToLevel(3));
+    // The level is up once there is a game to save, not when the
+    // view index says 3: the level is still being built then.
+    await page.waitForFunction(
+      () => (window as never as { __princeLevel(): number }).__princeLevel() === 3
+        && (window as never as { __princeState(): unknown }).__princeState() !== null,
+      null, { timeout: 30_000 },
+    );
+    await pickAndReload(page, '#settings-fields', 'high-1.4');
+    expect(await page.evaluate(
+      () => (window as never as { __princeLevel(): number }).__princeLevel())).toBe(3);
+    expect(await page.evaluate(() => document.getElementById('opening')?.hidden)).toBe(true);
+    expect(await graphicsNow(page, '#settings-fields')).toBe('high-1.4');
     await page.close();
   }, 120_000);
 });

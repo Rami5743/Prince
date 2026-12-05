@@ -31,7 +31,6 @@ export interface Strings {
   readonly textHigh: string;
   readonly graphicsOriginal: string;
   readonly graphics14: string;
-  readonly graphicsHigh: string;
   readonly graphicsHigh14: string;
   readonly original: string;
   readonly mapOriginal: string;
@@ -138,7 +137,6 @@ const EN: Strings = {
   textHigh: 'Crisp',
   graphicsOriginal: 'As released (1.0)',
   graphics14: 'Version 1.4',
-  graphicsHigh: 'Enhanced (1.0)',
   graphicsHigh14: 'Enhanced (1.4)',
   original: 'Original',
   mapOriginal: "The game's own",
@@ -241,7 +239,6 @@ const HE: Strings = {
   textHigh: 'חד',
   graphicsOriginal: 'כפי שיצא (1.0)',
   graphics14: 'גרסה 1.4',
-  graphicsHigh: 'משופרת (1.0)',
   graphicsHigh14: 'משופרת (1.4)',
   original: 'מקורית',
   mapOriginal: 'של המשחק עצמו',

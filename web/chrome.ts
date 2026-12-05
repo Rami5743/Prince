@@ -27,11 +27,12 @@ export interface ChromeHooks {
   /** The picture: the upscaler and the repainted Prince. The release half is not live. */
   graphics(value: Graphics): void;
   /**
-   * The page has to be loaded again: a release or a map was chosen on
-   * the opening page that is not the one the page was loaded with. The
-   * choice is already stored, so the page comes back with it.
+   * The page has to be loaded again: a release or a map was chosen that
+   * is not the one the page was loaded with. The choice is already
+   * stored, so the page comes back with it; `fromPanel` says the game
+   * is under way and is to be carried across.
    */
-  reload(): void;
+  reload(fromPanel: boolean): void;
   /** The sound's voice and which release's rules pick it. */
   music(value: Music): void;
   /** Returns true if a recording is running after the click. */
@@ -43,9 +44,10 @@ export interface ChromeHooks {
 /** The settings offered in both places, in the order they are shown. */
 const OPENING_FIELDS = ['language', 'text', 'graphics', 'music', 'map'] as const;
 /**
- * `map` is not among them: a different map is a different game. And the
- * graphics menu here offers only the values of the release the page was
- * loaded with, because a level's sprites are built once when it loads.
+ * `map` is not among them: a different map is a different game. A
+ * graphics value of the other release loads the page again, because a
+ * level's sprites are built once when it loads, and the game in
+ * progress is carried across.
  */
 const PANEL_FIELDS = ['language', 'text', 'graphics', 'music', 'aspect'] as const;
 
@@ -283,11 +285,6 @@ export class Chrome {
       const option = document.createElement('option');
       option.value = value;
       option.textContent = this.optionOf(key, value);
-      // In the panel the release is the one the page was loaded with.
-      if (!opening && key === 'graphics'
-        && graphicsRelease(value as Graphics) !== this.loadedRelease) {
-        option.disabled = true;
-      }
       select.append(option);
     }
     select.value = this.settings.get(key) as unknown as string;
@@ -300,9 +297,9 @@ export class Chrome {
       if (key === 'text') this.hooks.text(value as TextQuality);
       if (key === 'graphics') this.hooks.graphics(value as Graphics);
       if (key === 'music') this.hooks.music(value as Music);
-      if (opening && (this.settings.get('map') !== this.loadedMap
-        || graphicsRelease(this.settings.get('graphics')) !== this.loadedRelease)) {
-        this.hooks.reload();
+      if (this.settings.get('map') !== this.loadedMap
+        || graphicsRelease(this.settings.get('graphics')) !== this.loadedRelease) {
+        this.hooks.reload(!opening);
       }
     };
     label.append(name, select);
@@ -328,7 +325,6 @@ export class Chrome {
     if (key === 'graphics') {
       switch (value) {
         case '1.4': return this.s.graphics14;
-        case 'high': return this.s.graphicsHigh;
         case 'high-1.4': return this.s.graphicsHigh14;
         default: return this.s.graphicsOriginal;
       }

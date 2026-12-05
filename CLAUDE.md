@@ -23,42 +23,49 @@ The owner asked that the quality setting move **the text only**, that
 the rest of what it changed to the picture go under a new graphics
 setting, and that it be called Text (טקסט) for what it does. Then that
 the graphics and the artwork version be **one menu**, Graphics
-(גרפיקה). The settings are now:
+(גרפיקה), and then that of its two enhanced values **only Enhanced
+(1.4) be kept**. The settings are now:
 
     text       Original | Crisp                     טקסט     מקורי | חד
     graphics   As released (1.0) | Version 1.4 |    גרפיקה   כפי שיצא (1.0) | גרסה 1.4 |
-               Enhanced (1.0) | Enhanced (1.4)               משופרת (1.0) | משופרת (1.4)
+               Enhanced (1.4)                                משופרת (1.4)
     music      1.0 | 1.3 | Enhanced (1.0) | Enhanced (1.3)
 
 * `text` is `GameText.quality`: the bitmap font in the surface, or the
   vector face on the second canvas. It touches nothing else.
-* `graphics` is two halves in one control, read apart by
-  `graphicsPicture` and `graphicsRelease` in `web/settings.ts`, the
-  way `music` is:
+* `graphics` is `'original' | '1.4' | 'high-1.4'`, two halves read
+  apart by `graphicsPicture` and `graphicsRelease` in
+  `web/settings.ts`, the way `music` is. **There is no enhanced picture
+  over 1.0's artwork any more**, by the owner's choice:
   * the **picture** half is `Display.setQuality` -- the upscaler -- and
     the repainted Prince (`onKidSprite`, the prefetch of
-    `graphics/kid-10x/`). It moves live;
+    `graphics/kid-10x/`). Between `1.4` and `high-1.4` it moves live;
   * the **release** half is 1.4's own artwork files, which the fetcher
-    wrapper `fromDisc` reads **once, when the page loads**. So the
-    panel's graphics menu offers only the values of the release the
-    page was loaded with (the others are `disabled`), and on the
-    opening page a release -- or a map -- that is not the one the page
-    was loaded with **loads the page again** (`ChromeHooks.reload`).
-    Before this, a 1.4 or a 4-D map chosen on the opening page took
-    effect only on the player's next visit.
+    wrapper `fromDisc` reads **once, when the page loads**. So a value
+    of the other release -- or another map -- **loads the page again**
+    (`ChromeHooks.reload`). From the opening page that is all; from the
+    panel the game is under way, so `snapshot()` of the level in
+    progress is put in `sessionStorage` under `prince.carry`, and the
+    page that comes back skips the opening page and `loadSave`s it
+    (after the key or tap the browser wants before sound -- the
+    gesture does not survive a reload). Before the reload existed, a
+    1.4 or a 4-D map chosen on the opening page took effect only on
+    the player's next visit.
 * the **sound's** half of the old `quality` -- the rich voice and the
   smoothed recordings, `SoundPlayer.quality` -- went under `music`, at
   the owner's word. `musicVoice` and `musicRelease` read it apart.
 
-`web/settings.ts` stores under `prince.settings.v2`. A v2 store that
-still has the separate `artwork: '1.4'` is folded by `foldArtwork`
-(`graphics: high` + `artwork: 1.4` is `high-1.4`). A player with only
-a `v1` store keeps what they had chosen: `fromV1` maps `quality: high`
-to `text: high`, the enhanced picture and the rich voice, and
-`graphics: 1.4` to the 1.4 release. `tests/browser/sound-release.test.ts`
-pins both migrations, the disabled options and the reload, and
-`tests/browser/game-text.test.ts` pins that each of `text` and
-`graphics` moved alone leaves the other half where it was.
+`web/settings.ts` stores under `prince.settings.v2`. `foldGraphics`
+reads the two older shapes of v2: a separate `artwork: '1.4'`, and
+`graphics: 'high'` -- enhanced over 1.0 -- which **becomes `high-1.4`**,
+so a player who chose enhanced keeps enhanced. A player with only a
+`v1` store keeps what they had chosen: `fromV1` maps `quality: high`
+to `text: high`, `high-1.4` and the rich voice, and `graphics: 1.4`
+to `1.4`. `tests/browser/sound-release.test.ts` pins the migrations,
+the three values, the reload from the opening page and the carry from
+the panel. The browser tests that toggle the enhanced picture
+(`picture-quality`, `game-text`) load the page with `graphics: '1.4'`
+so that the toggle is the picture half alone.
 
 **Everywhere below, `quality: high` means what it meant when it was
 written**: the words, the picture and the voice together; and

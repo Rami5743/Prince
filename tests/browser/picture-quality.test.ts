@@ -62,6 +62,13 @@ beforeAll(async () => {
   page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
+  // 1.4's artwork, so that the enhanced picture -- which is offered in
+  // 1.4 alone -- is the picture half and moves without a reload.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('prince.settings.v2', JSON.stringify({ graphics: '1.4' }));
+    } catch { /* a private window */ }
+  });
   await page.goto(`http://localhost:${PORT}/web/index.html`, { waitUntil: 'load' });
   await page.waitForFunction('window.__princeReady === true', null, { timeout: 30000 });
   await page.evaluate(() => (window as unknown as {
@@ -114,7 +121,7 @@ describe('the picture at the two qualities', () => {
   let high: Canvas;
 
   it('is 320 by 200 and nearest neighbour at `original`', async () => {
-    await set('original');
+    await set('1.4');
     original = await read();
     expect(original.width).toBe(320);
     expect(original.height).toBe(200);
@@ -125,7 +132,7 @@ describe('the picture at the two qualities', () => {
 
   it('gets a bigger canvas, and smooth scaling, at `high`', async () => {
     const before = await ticks();
-    await set('high');
+    await set('high-1.4');
     high = await read();
     expect(high.width, 'three times across').toBe(960);
     expect(high.width / high.height, 'the same shape').toBeCloseTo(320 / 200, 5);
@@ -193,7 +200,7 @@ describe('the picture at the two qualities', () => {
   });
 
   it('gives the original pixels back', async () => {
-    await set('original');
+    await set('1.4');
     await page.waitForTimeout(250);
     const back = await read();
     expect(back.width).toBe(320);

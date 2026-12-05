@@ -2,12 +2,12 @@
  * What the player has chosen, and how the rest of the page hears about it.
  *
  * Six settings, all of them stored in the browser so that a reload
- * opens on the same game the player left. Five of them can be changed
+ * opens on the same game the player left. Most of them can be changed
  * while the game is running. Two halves cannot -- the map, and the
  * release half of `graphics`: a different map is a different game, and
  * a level's sprites are built once when it loads -- so the map is
- * offered on the opening page only, and the panel's graphics menu
- * offers only the values of the release the page was loaded with.
+ * offered on the opening page only, and a graphics value of the other
+ * release loads the page again, carrying the game in progress across.
  *
  * **Nothing in `src/pop` reads any of this.** The engine is measured
  * against captures of a real PRINCE.EXE and must not learn that a player
@@ -23,11 +23,12 @@ export type Language = 'en' | 'he';
 export type TextQuality = 'original' | 'high';
 /**
  * The picture and the artwork's release, in one control: `original` and
- * `1.4` are the 320x200 picture the game shipped with, `high` and
- * `high-1.4` the upscaled one with the repainted Prince over it, and the
- * `1.4` in a name is that release's own artwork files.
+ * `1.4` are the 320x200 picture the game shipped with, in 1.0's artwork
+ * and in 1.4's, and `high-1.4` is the upscaled one with the repainted
+ * Prince over it, always in 1.4's artwork -- the owner kept that one
+ * enhanced value and not an enhanced 1.0.
  */
-export type Graphics = 'original' | '1.4' | 'high' | 'high-1.4';
+export type Graphics = 'original' | '1.4' | 'high-1.4';
 export type Picture = 'original' | 'high';
 export type ArtRelease = '1.0' | '1.4';
 /**
@@ -93,7 +94,7 @@ export const DEFAULTS: Settings = {
 export const CHOICES = {
   language: ['en', 'he'],
   text: ['original', 'high'],
-  graphics: ['original', '1.4', 'high', 'high-1.4'],
+  graphics: ['original', '1.4', 'high-1.4'],
   music: ['original', '1.3', 'high', 'high-1.3'],
   map: ['original', '4d'],
   aspect: ['original-4-3', 'square-pixels'],
@@ -101,12 +102,12 @@ export const CHOICES = {
 
 /** The picture half of `graphics`. */
 export function graphicsPicture(graphics: Graphics): Picture {
-  return graphics === 'high' || graphics === 'high-1.4' ? 'high' : 'original';
+  return graphics === 'high-1.4' ? 'high' : 'original';
 }
 
 /** The release half of `graphics`. */
 export function graphicsRelease(graphics: Graphics): ArtRelease {
-  return graphics === '1.4' || graphics === 'high-1.4' ? '1.4' : '1.0';
+  return graphics === 'original' ? '1.0' : '1.4';
 }
 
 /** The voice half of `music`. */
@@ -138,25 +139,25 @@ export function fromV1(raw: unknown): Partial<Settings> {
   delete out.quality;
   out.text = high ? 'high' : 'original';
   const r14 = old.graphics === '1.4';
-  out.graphics = high ? (r14 ? 'high-1.4' : 'high') : (r14 ? '1.4' : 'original');
+  out.graphics = high ? 'high-1.4' : (r14 ? '1.4' : 'original');
   out.music = high ? (r13 ? 'high-1.3' : 'high') : (r13 ? '1.3' : 'original');
   return out as Partial<Settings>;
 }
 
 /**
- * A second-version object in which the artwork was a setting of its
- * own, `artwork: '1.4'`, beside `graphics: 'original' | 'high'`. The two
- * are one control now, under the same storage key.
+ * Two older shapes of the second version, under the same storage key:
+ * the artwork as a setting of its own, `artwork: '1.4'`, beside
+ * `graphics: 'original' | 'high'`; and `graphics: 'high'`, the enhanced
+ * picture over 1.0's artwork, which is offered no more. Enhanced is
+ * kept enhanced, so it becomes `high-1.4`.
  */
-export function foldArtwork(raw: unknown): Partial<Settings> {
+export function foldGraphics(raw: unknown): Partial<Settings> {
   if (typeof raw !== 'object' || raw === null) return {};
   const old = raw as Record<string, unknown>;
-  if (!('artwork' in old)) return old as Partial<Settings>;
   const out: Record<string, unknown> = { ...old };
   delete out.artwork;
-  if (old.artwork === '1.4') {
-    out.graphics = old.graphics === 'high' ? 'high-1.4' : '1.4';
-  }
+  if (old.graphics === 'high') out.graphics = 'high-1.4';
+  else if (old.artwork === '1.4' && old.graphics !== 'high-1.4') out.graphics = '1.4';
   return out as Partial<Settings>;
 }
 
@@ -219,7 +220,7 @@ export class SettingsStore {
 function read(): Partial<Settings> {
   try {
     const text = window.localStorage.getItem(KEY);
-    if (text !== null) return foldArtwork(JSON.parse(text));
+    if (text !== null) return foldGraphics(JSON.parse(text));
     const old = window.localStorage.getItem(KEY_V1);
     return old === null ? {} : fromV1(JSON.parse(old));
   } catch {
