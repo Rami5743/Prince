@@ -11,8 +11,8 @@
  * caller passes in; what a control *offers* comes from `settings.ts`.
  */
 import {
-  CHOICES, type Aspect, type Graphics, type Language, type Music, type Settings,
-  type SettingsStore, type TextQuality,
+  CHOICES, graphicsRelease, type ArtRelease, type Aspect, type Graphics, type Language,
+  type MapChoice, type Music, type Settings, type SettingsStore, type TextQuality,
 } from './settings.ts';
 import { stringsFor, type Strings } from './strings.ts';
 import { readSlot, SLOTS, type SaveGame } from './savegame.ts';
@@ -24,8 +24,14 @@ export interface ChromeHooks {
   language(value: Language): void;
   /** How the game's own words are drawn, and nothing else. */
   text(value: TextQuality): void;
-  /** The picture: the upscaler and the repainted Prince. */
+  /** The picture: the upscaler and the repainted Prince. The release half is not live. */
   graphics(value: Graphics): void;
+  /**
+   * The page has to be loaded again: a release or a map was chosen on
+   * the opening page that is not the one the page was loaded with. The
+   * choice is already stored, so the page comes back with it.
+   */
+  reload(): void;
   /** The sound's voice and which release's rules pick it. */
   music(value: Music): void;
   /** Returns true if a recording is running after the click. */
@@ -35,10 +41,11 @@ export interface ChromeHooks {
 }
 
 /** The settings offered in both places, in the order they are shown. */
-const OPENING_FIELDS = ['language', 'text', 'graphics', 'artwork', 'music', 'map'] as const;
+const OPENING_FIELDS = ['language', 'text', 'graphics', 'music', 'map'] as const;
 /**
- * `map` and `artwork` are not among them: a different map is a
- * different game, and a level's sprites are built once when it loads.
+ * `map` is not among them: a different map is a different game. And the
+ * graphics menu here offers only the values of the release the page was
+ * loaded with, because a level's sprites are built once when it loads.
  */
 const PANEL_FIELDS = ['language', 'text', 'graphics', 'music', 'aspect'] as const;
 
@@ -48,10 +55,15 @@ export class Chrome {
   private s: Strings;
   private recording = false;
   private noteTimer = 0;
+  /** What the page was loaded with: the halves that are read once. */
+  private readonly loadedRelease: ArtRelease;
+  private readonly loadedMap: MapChoice;
 
   constructor(settings: SettingsStore, hooks: ChromeHooks) {
     this.settings = settings;
     this.hooks = hooks;
+    this.loadedRelease = graphicsRelease(settings.get('graphics'));
+    this.loadedMap = settings.get('map');
     this.s = stringsFor(settings.get('language'));
     this.applyDirection();
     this.build();
@@ -171,7 +183,7 @@ export class Chrome {
     const fields = document.getElementById('opening-fields');
     if (fields) {
       fields.replaceChildren();
-      for (const key of OPENING_FIELDS) fields.append(this.field(key));
+      for (const key of OPENING_FIELDS) fields.append(this.field(key, true));
     }
     const begin = document.getElementById('begin') as HTMLButtonElement | null;
     if (begin) {
@@ -258,7 +270,7 @@ export class Chrome {
 
   // -------------------------------------------------------------- a field
 
-  private field<K extends keyof Settings>(key: K): HTMLLabelElement {
+  private field<K extends keyof Settings>(key: K, opening = false): HTMLLabelElement {
     const label = document.createElement('label');
     label.className = 'field';
     const name = document.createElement('span');
@@ -271,6 +283,11 @@ export class Chrome {
       const option = document.createElement('option');
       option.value = value;
       option.textContent = this.optionOf(key, value);
+      // In the panel the release is the one the page was loaded with.
+      if (!opening && key === 'graphics'
+        && graphicsRelease(value as Graphics) !== this.loadedRelease) {
+        option.disabled = true;
+      }
       select.append(option);
     }
     select.value = this.settings.get(key) as unknown as string;
@@ -283,6 +300,10 @@ export class Chrome {
       if (key === 'text') this.hooks.text(value as TextQuality);
       if (key === 'graphics') this.hooks.graphics(value as Graphics);
       if (key === 'music') this.hooks.music(value as Music);
+      if (opening && (this.settings.get('map') !== this.loadedMap
+        || graphicsRelease(this.settings.get('graphics')) !== this.loadedRelease)) {
+        this.hooks.reload();
+      }
     };
     label.append(name, select);
     return label;
@@ -293,7 +314,6 @@ export class Chrome {
       case 'language': return this.s.language;
       case 'text': return this.s.text;
       case 'graphics': return this.s.graphics;
-      case 'artwork': return this.s.artwork;
       case 'music': return this.s.music;
       case 'map': return this.s.map;
       case 'aspect': return this.s.aspect;
@@ -306,7 +326,12 @@ export class Chrome {
       return value === 'high' ? this.s.textHigh : this.s.textOriginal;
     }
     if (key === 'graphics') {
-      return value === 'high' ? this.s.graphicsHigh : this.s.graphicsOriginal;
+      switch (value) {
+        case '1.4': return this.s.graphics14;
+        case 'high': return this.s.graphicsHigh;
+        case 'high-1.4': return this.s.graphicsHigh14;
+        default: return this.s.graphicsOriginal;
+      }
     }
     if (key === 'aspect') {
       return value === 'square-pixels' ? this.s.aspectSquare : this.s.aspectCrt;
@@ -318,9 +343,6 @@ export class Chrome {
         case 'high-1.3': return this.s.musicHigh13;
         default: return this.s.musicOriginal;
       }
-    }
-    if (key === 'artwork') {
-      return value === '1.4' ? this.s.artwork14 : this.s.artworkOriginal;
     }
     if (key === 'map') {
       return value === '4d' ? this.s.map4d : this.s.mapOriginal;

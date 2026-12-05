@@ -35,7 +35,9 @@ import { GameText } from '../src/render/text.ts';
 import { KidHiRes, KID_HIRES_DIR, KID_SWORD_DIR, KID_FIRST_SPRITE, KID_SPRITE_COUNT,
   type KidSprite } from '../src/render/kid-hires.ts';
 import { readFont } from '../src/render/font.ts';
-import { SettingsStore, musicRelease, musicVoice } from './settings.ts';
+import {
+  SettingsStore, graphicsPicture, graphicsRelease, musicRelease, musicVoice,
+} from './settings.ts';
 import { Chrome } from './chrome.ts';
 import { stringsFor } from './strings.ts';
 import {
@@ -78,7 +80,7 @@ async function boot(): Promise<void> {
   // The picture, which the player may have chosen on a previous visit:
   // the canvas is given more pixels before the first frame is drawn
   // rather than after it.
-  display.setQuality(settings.get('graphics'));
+  display.setQuality(graphicsPicture(settings.get('graphics')));
   /**
    * The page's own words, kept here as well as in the chrome.
    *
@@ -123,7 +125,7 @@ async function boot(): Promise<void> {
     'PRINCE.DAT', 'TITLE.DAT', 'VDUNGEON.DAT', 'VPALACE.DAT', 'SKEL.DAT',
   ]);
   const art14 = custom ?? browserFetcher(`${DATA_URL.replace(/prince1$/, 'prince14')}`);
-  const fromDisc = settings.get('artwork') === '1.4' && custom === undefined
+  const fromDisc = graphicsRelease(settings.get('graphics')) === '1.4' && custom === undefined
     ? async (name: string): Promise<Uint8Array> => (ART_1_4.has(name)
       ? art14(name)
       : plain(name))
@@ -277,7 +279,7 @@ async function boot(): Promise<void> {
     })();
   };
   const onKidSprite = (id: number, x: number, y: number, flipped: boolean): void => {
-    if (settings.get('graphics') !== 'high') return;
+    if (graphicsPicture(settings.get('graphics')) !== 'high') return;
     if (!kidArt.has(id)) { void fetchKid(id); return; }
     kidDrawn.push({ id, x, y, flipped });
   };
@@ -637,7 +639,7 @@ async function boot(): Promise<void> {
       // `KID.DAT`'s own sixteen, DAC-expanded: what `fadeOf` reads
       // the live palette against, so a fade fades the painting too.
       const kidBank = game.scene.chtabs.kid?.palette.vga ?? [];
-      if (settings.get('graphics') === 'high') prefetchKid();
+      if (graphicsPicture(settings.get('graphics')) === 'high') prefetchKid();
       display.setKidHiRes(kidArt, kidSource, kidBank
         .flatMap((e) => [(e.r << 2) | (e.r >> 4), (e.g << 2) | (e.g >> 4),
           (e.b << 2) | (e.b >> 4)]));
@@ -1838,10 +1840,13 @@ async function boot(): Promise<void> {
     graphics: (value) => {
       // The picture: more pixels of its own art, and the repainted
       // Prince over it.
-      display.setQuality(value);
-      if (value === 'high') prefetchKid();
+      // The release half is read once, when the page loads.
+      const picture = graphicsPicture(value);
+      display.setQuality(picture);
+      if (picture === 'high') prefetchKid();
       relabelTheGame();
     },
+    reload: () => window.location.reload(),
     music: (value) => {
       // The voice -- the shape the hardware's voice had -- and which
       // sound wins a tick. The tables live in the renderer and the

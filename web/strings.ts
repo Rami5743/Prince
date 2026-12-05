@@ -21,7 +21,6 @@ export interface Strings {
   readonly language: string;
   readonly text: string;
   readonly graphics: string;
-  readonly artwork: string;
   readonly music: string;
   readonly map: string;
   readonly aspect: string;
@@ -31,12 +30,12 @@ export interface Strings {
   readonly textOriginal: string;
   readonly textHigh: string;
   readonly graphicsOriginal: string;
+  readonly graphics14: string;
   readonly graphicsHigh: string;
+  readonly graphicsHigh14: string;
   readonly original: string;
   readonly mapOriginal: string;
   readonly map4d: string;
-  readonly artworkOriginal: string;
-  readonly artwork14: string;
   readonly musicOriginal: string;
   readonly music13: string;
   readonly musicHigh: string;
@@ -129,7 +128,6 @@ const EN: Strings = {
   language: 'Language',
   text: 'Text',
   graphics: 'Graphics',
-  artwork: 'Artwork version',
   music: 'Music',
   map: 'Map',
   aspect: 'Pixels',
@@ -138,13 +136,13 @@ const EN: Strings = {
   languageHe: 'עברית',
   textOriginal: 'Original',
   textHigh: 'Crisp',
-  graphicsOriginal: 'Original',
-  graphicsHigh: 'Enhanced',
+  graphicsOriginal: 'As released (1.0)',
+  graphics14: 'Version 1.4',
+  graphicsHigh: 'Enhanced (1.0)',
+  graphicsHigh14: 'Enhanced (1.4)',
   original: 'Original',
   mapOriginal: "The game's own",
   map4d: '4-D Prince of Persia (1994)',
-  artworkOriginal: 'As released (1.0)',
-  artwork14: 'Version 1.4',
   musicOriginal: 'As released (1.0)',
   music13: 'Version 1.3',
   musicHigh: 'Enhanced (1.0)',
@@ -233,7 +231,6 @@ const HE: Strings = {
   language: 'שפה',
   text: 'טקסט',
   graphics: 'גרפיקה',
-  artwork: 'גרסת הציורים',
   music: 'מוזיקה',
   map: 'מפה',
   aspect: 'פיקסלים',
@@ -242,13 +239,13 @@ const HE: Strings = {
   languageHe: 'עברית',
   textOriginal: 'מקורי',
   textHigh: 'חד',
-  graphicsOriginal: 'מקורית',
-  graphicsHigh: 'משופרת',
+  graphicsOriginal: 'כפי שיצא (1.0)',
+  graphics14: 'גרסה 1.4',
+  graphicsHigh: 'משופרת (1.0)',
+  graphicsHigh14: 'משופרת (1.4)',
   original: 'מקורית',
   mapOriginal: 'של המשחק עצמו',
   map4d: '4-D Prince of Persia (1994)',
-  artworkOriginal: 'כפי שיצא (1.0)',
-  artwork14: 'גרסה 1.4',
   musicOriginal: 'כפי שיצא (1.0)',
   music13: 'גרסה 1.3',
   musicHigh: 'משופרת (1.0)',

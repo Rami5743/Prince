@@ -1,11 +1,13 @@
 /**
  * What the player has chosen, and how the rest of the page hears about it.
  *
- * Seven settings, all of them stored in the browser so that a reload
+ * Six settings, all of them stored in the browser so that a reload
  * opens on the same game the player left. Five of them can be changed
- * while the game is running; `map` and `artwork` cannot -- a different
- * map is a different game, and a level's sprites are built once when it
- * loads -- so the opening page is the only place those two are offered.
+ * while the game is running. Two halves cannot -- the map, and the
+ * release half of `graphics`: a different map is a different game, and
+ * a level's sprites are built once when it loads -- so the map is
+ * offered on the opening page only, and the panel's graphics menu
+ * offers only the values of the release the page was loaded with.
  *
  * **Nothing in `src/pop` reads any of this.** The engine is measured
  * against captures of a real PRINCE.EXE and must not learn that a player
@@ -19,10 +21,15 @@
 export type Language = 'en' | 'he';
 /** How the game's own words are drawn: the release's bitmap font, or crisp. */
 export type TextQuality = 'original' | 'high';
-/** The picture: the original's pixels, or upscaled with the Prince repainted. */
-export type Graphics = 'original' | 'high';
-/** Which release's artwork. */
-export type Artwork = 'original' | '1.4';
+/**
+ * The picture and the artwork's release, in one control: `original` and
+ * `1.4` are the 320x200 picture the game shipped with, `high` and
+ * `high-1.4` the upscaled one with the repainted Prince over it, and the
+ * `1.4` in a name is that release's own artwork files.
+ */
+export type Graphics = 'original' | '1.4' | 'high' | 'high-1.4';
+export type Picture = 'original' | 'high';
+export type ArtRelease = '1.0' | '1.4';
 /**
  * The voice and the release of the sound, in one control: `original` and
  * `1.3` play the release's plain voice, `high` and `high-1.3` the rich
@@ -44,18 +51,16 @@ export interface Settings {
    */
   text: TextQuality;
   /**
-   * The picture: `original` is the 320x200 the game shipped with,
-   * `high` the upscaled picture with the repainted Prince over it.
+   * The picture and the artwork, read apart with `graphicsPicture` and
+   * `graphicsRelease`. The picture half is the 320x200 the game
+   * shipped with, or the upscaled picture with the repainted Prince
+   * over it, and it moves live. The release half is 1.0, or the last
+   * DOS release's own `VDUNGEON`, `VPALACE`, `TITLE`, `SKEL` and
+   * `PRINCE.DAT` -- **not** a different map: 1.4's `LEVELS.DAT` is
+   * byte for byte 1.0's. That half is read once, when the page loads,
+   * because a level's sprites are built once when it loads.
    */
   graphics: Graphics;
-  /**
-   * Which release's artwork. `original` is 1.0; `1.4` is the last DOS
-   * release's own `VDUNGEON`, `VPALACE`, `TITLE`, `SKEL` and
-   * `PRINCE.DAT`. It is **not** a different map: 1.4's `LEVELS.DAT`
-   * is byte for byte 1.0's. Like `map`, it is chosen before the game
-   * starts, because a level's sprites are built once when it loads.
-   */
-  artwork: Artwork;
   /**
    * The sound: which voice plays it and which DOS release's rules pick
    * the sound that wins a tick. 1.0 is the release every measurement in
@@ -79,7 +84,6 @@ export const DEFAULTS: Settings = {
   language: 'en',
   text: 'original',
   graphics: 'original',
-  artwork: 'original',
   music: 'original',
   map: 'original',
   aspect: 'original-4-3',
@@ -89,12 +93,21 @@ export const DEFAULTS: Settings = {
 export const CHOICES = {
   language: ['en', 'he'],
   text: ['original', 'high'],
-  graphics: ['original', 'high'],
-  artwork: ['original', '1.4'],
+  graphics: ['original', '1.4', 'high', 'high-1.4'],
   music: ['original', '1.3', 'high', 'high-1.3'],
   map: ['original', '4d'],
   aspect: ['original-4-3', 'square-pixels'],
 } as const satisfies { [K in keyof Settings]: readonly Settings[K][] };
+
+/** The picture half of `graphics`. */
+export function graphicsPicture(graphics: Graphics): Picture {
+  return graphics === 'high' || graphics === 'high-1.4' ? 'high' : 'original';
+}
+
+/** The release half of `graphics`. */
+export function graphicsRelease(graphics: Graphics): ArtRelease {
+  return graphics === '1.4' || graphics === 'high-1.4' ? '1.4' : '1.0';
+}
 
 /** The voice half of `music`. */
 export function musicVoice(music: Music): SoundVoice {
@@ -124,9 +137,26 @@ export function fromV1(raw: unknown): Partial<Settings> {
   const out: Record<string, unknown> = { ...old };
   delete out.quality;
   out.text = high ? 'high' : 'original';
-  out.graphics = high ? 'high' : 'original';
-  out.artwork = old.graphics === '1.4' ? '1.4' : 'original';
+  const r14 = old.graphics === '1.4';
+  out.graphics = high ? (r14 ? 'high-1.4' : 'high') : (r14 ? '1.4' : 'original');
   out.music = high ? (r13 ? 'high-1.3' : 'high') : (r13 ? '1.3' : 'original');
+  return out as Partial<Settings>;
+}
+
+/**
+ * A second-version object in which the artwork was a setting of its
+ * own, `artwork: '1.4'`, beside `graphics: 'original' | 'high'`. The two
+ * are one control now, under the same storage key.
+ */
+export function foldArtwork(raw: unknown): Partial<Settings> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  const old = raw as Record<string, unknown>;
+  if (!('artwork' in old)) return old as Partial<Settings>;
+  const out: Record<string, unknown> = { ...old };
+  delete out.artwork;
+  if (old.artwork === '1.4') {
+    out.graphics = old.graphics === 'high' ? 'high-1.4' : '1.4';
+  }
   return out as Partial<Settings>;
 }
 
@@ -189,7 +219,7 @@ export class SettingsStore {
 function read(): Partial<Settings> {
   try {
     const text = window.localStorage.getItem(KEY);
-    if (text !== null) return JSON.parse(text) as Partial<Settings>;
+    if (text !== null) return foldArtwork(JSON.parse(text));
     const old = window.localStorage.getItem(KEY_V1);
     return old === null ? {} : fromV1(JSON.parse(old));
   } catch {

@@ -21,37 +21,49 @@ The owner should not have to repeat these at the start of a session.
 
 The owner asked that the quality setting move **the text only**, that
 the rest of what it changed to the picture go under a new graphics
-setting, and that it be called Text (טקסט) for what it does. The
-settings are now:
+setting, and that it be called Text (טקסט) for what it does. Then that
+the graphics and the artwork version be **one menu**, Graphics
+(גרפיקה). The settings are now:
 
-    text       Original | Crisp           טקסט     מקורי | חד
-    graphics   Original | Enhanced        גרפיקה   מקורית | משופרת
-    artwork    As released (1.0) | 1.4    גרסת הציורים
+    text       Original | Crisp                     טקסט     מקורי | חד
+    graphics   As released (1.0) | Version 1.4 |    גרפיקה   כפי שיצא (1.0) | גרסה 1.4 |
+               Enhanced (1.0) | Enhanced (1.4)               משופרת (1.0) | משופרת (1.4)
     music      1.0 | 1.3 | Enhanced (1.0) | Enhanced (1.3)
 
 * `text` is `GameText.quality`: the bitmap font in the surface, or the
   vector face on the second canvas. It touches nothing else.
-* `graphics` is `Display.setQuality` -- the upscaler -- and the
-  repainted Prince (`onKidSprite`, the prefetch of `graphics/kid-10x/`).
-* `artwork` is what `graphics` used to be: 1.4's own artwork files.
-  The owner chose to keep the name Graphics for the new setting and to
-  rename this one. It is still offered on the opening page only.
+* `graphics` is two halves in one control, read apart by
+  `graphicsPicture` and `graphicsRelease` in `web/settings.ts`, the
+  way `music` is:
+  * the **picture** half is `Display.setQuality` -- the upscaler -- and
+    the repainted Prince (`onKidSprite`, the prefetch of
+    `graphics/kid-10x/`). It moves live;
+  * the **release** half is 1.4's own artwork files, which the fetcher
+    wrapper `fromDisc` reads **once, when the page loads**. So the
+    panel's graphics menu offers only the values of the release the
+    page was loaded with (the others are `disabled`), and on the
+    opening page a release -- or a map -- that is not the one the page
+    was loaded with **loads the page again** (`ChromeHooks.reload`).
+    Before this, a 1.4 or a 4-D map chosen on the opening page took
+    effect only on the player's next visit.
 * the **sound's** half of the old `quality` -- the rich voice and the
   smoothed recordings, `SoundPlayer.quality` -- went under `music`, at
-  the owner's word. `music` is one control with both halves in it;
-  `musicVoice` and `musicRelease` in `web/settings.ts` read them apart.
+  the owner's word. `musicVoice` and `musicRelease` read it apart.
 
-`web/settings.ts` stores under `prince.settings.v2`. A player with only
+`web/settings.ts` stores under `prince.settings.v2`. A v2 store that
+still has the separate `artwork: '1.4'` is folded by `foldArtwork`
+(`graphics: high` + `artwork: 1.4` is `high-1.4`). A player with only
 a `v1` store keeps what they had chosen: `fromV1` maps `quality: high`
-to `text: high`, `graphics: high` and the rich voice, and `graphics:
-1.4` to `artwork: 1.4`. `tests/browser/sound-release.test.ts` pins the
-migration, and `tests/browser/game-text.test.ts` pins that each of
-`text` and `graphics` moved alone leaves the other half where it was.
+to `text: high`, the enhanced picture and the rich voice, and
+`graphics: 1.4` to the 1.4 release. `tests/browser/sound-release.test.ts`
+pins both migrations, the disabled options and the reload, and
+`tests/browser/game-text.test.ts` pins that each of `text` and
+`graphics` moved alone leaves the other half where it was.
 
 **Everywhere below, `quality: high` means what it meant when it was
-written**: the words, the picture and the voice together. Read it as
-`text`, `graphics` or the music's voice, according to which of the
-three the section is about.
+written**: the words, the picture and the voice together; and
+`graphics: 1.4` in older sections is the release half of today's
+`graphics`. Read it according to which half the section is about.
 
 ## THE BLOCK OF WALL ON HIS BACK: THE PAINTING IS WIDER THAN THE BLIT, AND THE SURFACE CANNOT SAY SO
 

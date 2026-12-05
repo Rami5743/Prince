@@ -15640,7 +15640,6 @@ var DEFAULTS = {
   language: "en",
   text: "original",
   graphics: "original",
-  artwork: "original",
   music: "original",
   map: "original",
   aspect: "original-4-3"
@@ -15648,12 +15647,17 @@ var DEFAULTS = {
 var CHOICES = {
   language: ["en", "he"],
   text: ["original", "high"],
-  graphics: ["original", "high"],
-  artwork: ["original", "1.4"],
+  graphics: ["original", "1.4", "high", "high-1.4"],
   music: ["original", "1.3", "high", "high-1.3"],
   map: ["original", "4d"],
   aspect: ["original-4-3", "square-pixels"]
 };
+function graphicsPicture(graphics) {
+  return graphics === "high" || graphics === "high-1.4" ? "high" : "original";
+}
+function graphicsRelease(graphics) {
+  return graphics === "1.4" || graphics === "high-1.4" ? "1.4" : "1.0";
+}
 function musicVoice(music) {
   return music === "high" || music === "high-1.3" ? "high" : "original";
 }
@@ -15670,9 +15674,20 @@ function fromV1(raw) {
   const out2 = { ...old };
   delete out2.quality;
   out2.text = high ? "high" : "original";
-  out2.graphics = high ? "high" : "original";
-  out2.artwork = old.graphics === "1.4" ? "1.4" : "original";
+  const r14 = old.graphics === "1.4";
+  out2.graphics = high ? r14 ? "high-1.4" : "high" : r14 ? "1.4" : "original";
   out2.music = high ? r13 ? "high-1.3" : "high" : r13 ? "1.3" : "original";
+  return out2;
+}
+function foldArtwork(raw) {
+  if (typeof raw !== "object" || raw === null) return {};
+  const old = raw;
+  if (!("artwork" in old)) return old;
+  const out2 = { ...old };
+  delete out2.artwork;
+  if (old.artwork === "1.4") {
+    out2.graphics = old.graphics === "high" ? "high-1.4" : "1.4";
+  }
   return out2;
 }
 function clean(raw) {
@@ -15719,7 +15734,7 @@ var SettingsStore = class {
 function read() {
   try {
     const text2 = window.localStorage.getItem(KEY);
-    if (text2 !== null) return JSON.parse(text2);
+    if (text2 !== null) return foldArtwork(JSON.parse(text2));
     const old = window.localStorage.getItem(KEY_V1);
     return old === null ? {} : fromV1(JSON.parse(old));
   } catch {
@@ -15745,7 +15760,6 @@ var EN = {
   language: "Language",
   text: "Text",
   graphics: "Graphics",
-  artwork: "Artwork version",
   music: "Music",
   map: "Map",
   aspect: "Pixels",
@@ -15753,13 +15767,13 @@ var EN = {
   languageHe: "\u05E2\u05D1\u05E8\u05D9\u05EA",
   textOriginal: "Original",
   textHigh: "Crisp",
-  graphicsOriginal: "Original",
-  graphicsHigh: "Enhanced",
+  graphicsOriginal: "As released (1.0)",
+  graphics14: "Version 1.4",
+  graphicsHigh: "Enhanced (1.0)",
+  graphicsHigh14: "Enhanced (1.4)",
   original: "Original",
   mapOriginal: "The game's own",
   map4d: "4-D Prince of Persia (1994)",
-  artworkOriginal: "As released (1.0)",
-  artwork14: "Version 1.4",
   musicOriginal: "As released (1.0)",
   music13: "Version 1.3",
   musicHigh: "Enhanced (1.0)",
@@ -15837,7 +15851,6 @@ var HE = {
   language: "\u05E9\u05E4\u05D4",
   text: "\u05D8\u05E7\u05E1\u05D8",
   graphics: "\u05D2\u05E8\u05E4\u05D9\u05E7\u05D4",
-  artwork: "\u05D2\u05E8\u05E1\u05EA \u05D4\u05E6\u05D9\u05D5\u05E8\u05D9\u05DD",
   music: "\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4",
   map: "\u05DE\u05E4\u05D4",
   aspect: "\u05E4\u05D9\u05E7\u05E1\u05DC\u05D9\u05DD",
@@ -15845,13 +15858,13 @@ var HE = {
   languageHe: "\u05E2\u05D1\u05E8\u05D9\u05EA",
   textOriginal: "\u05DE\u05E7\u05D5\u05E8\u05D9",
   textHigh: "\u05D7\u05D3",
-  graphicsOriginal: "\u05DE\u05E7\u05D5\u05E8\u05D9\u05EA",
-  graphicsHigh: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA",
+  graphicsOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
+  graphics14: "\u05D2\u05E8\u05E1\u05D4 1.4",
+  graphicsHigh: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.0)",
+  graphicsHigh14: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.4)",
   original: "\u05DE\u05E7\u05D5\u05E8\u05D9\u05EA",
   mapOriginal: "\u05E9\u05DC \u05D4\u05DE\u05E9\u05D7\u05E7 \u05E2\u05E6\u05DE\u05D5",
   map4d: "4-D Prince of Persia (1994)",
-  artworkOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
-  artwork14: "\u05D2\u05E8\u05E1\u05D4 1.4",
   musicOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
   music13: "\u05D2\u05E8\u05E1\u05D4 1.3",
   musicHigh: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.0)",
@@ -16097,7 +16110,7 @@ function writeSlot(n, save) {
 }
 
 // web/chrome.ts
-var OPENING_FIELDS = ["language", "text", "graphics", "artwork", "music", "map"];
+var OPENING_FIELDS = ["language", "text", "graphics", "music", "map"];
 var PANEL_FIELDS = ["language", "text", "graphics", "music", "aspect"];
 var Chrome = class {
   settings;
@@ -16105,9 +16118,14 @@ var Chrome = class {
   s;
   recording = false;
   noteTimer = 0;
+  /** What the page was loaded with: the halves that are read once. */
+  loadedRelease;
+  loadedMap;
   constructor(settings, hooks) {
     this.settings = settings;
     this.hooks = hooks;
+    this.loadedRelease = graphicsRelease(settings.get("graphics"));
+    this.loadedMap = settings.get("map");
     this.s = stringsFor(settings.get("language"));
     this.applyDirection();
     this.build();
@@ -16209,7 +16227,7 @@ var Chrome = class {
     const fields = document.getElementById("opening-fields");
     if (fields) {
       fields.replaceChildren();
-      for (const key of OPENING_FIELDS) fields.append(this.field(key));
+      for (const key of OPENING_FIELDS) fields.append(this.field(key, true));
     }
     const begin = document.getElementById("begin");
     if (begin) {
@@ -16292,7 +16310,7 @@ var Chrome = class {
     return this.recording;
   }
   // -------------------------------------------------------------- a field
-  field(key) {
+  field(key, opening = false) {
     const label = document.createElement("label");
     label.className = "field";
     const name = document.createElement("span");
@@ -16304,6 +16322,9 @@ var Chrome = class {
       const option = document.createElement("option");
       option.value = value;
       option.textContent = this.optionOf(key, value);
+      if (!opening && key === "graphics" && graphicsRelease(value) !== this.loadedRelease) {
+        option.disabled = true;
+      }
       select.append(option);
     }
     select.value = this.settings.get(key);
@@ -16316,6 +16337,9 @@ var Chrome = class {
       if (key === "text") this.hooks.text(value);
       if (key === "graphics") this.hooks.graphics(value);
       if (key === "music") this.hooks.music(value);
+      if (opening && (this.settings.get("map") !== this.loadedMap || graphicsRelease(this.settings.get("graphics")) !== this.loadedRelease)) {
+        this.hooks.reload();
+      }
     };
     label.append(name, select);
     return label;
@@ -16328,8 +16352,6 @@ var Chrome = class {
         return this.s.text;
       case "graphics":
         return this.s.graphics;
-      case "artwork":
-        return this.s.artwork;
       case "music":
         return this.s.music;
       case "map":
@@ -16344,7 +16366,16 @@ var Chrome = class {
       return value === "high" ? this.s.textHigh : this.s.textOriginal;
     }
     if (key === "graphics") {
-      return value === "high" ? this.s.graphicsHigh : this.s.graphicsOriginal;
+      switch (value) {
+        case "1.4":
+          return this.s.graphics14;
+        case "high":
+          return this.s.graphicsHigh;
+        case "high-1.4":
+          return this.s.graphicsHigh14;
+        default:
+          return this.s.graphicsOriginal;
+      }
     }
     if (key === "aspect") {
       return value === "square-pixels" ? this.s.aspectSquare : this.s.aspectCrt;
@@ -16360,9 +16391,6 @@ var Chrome = class {
         default:
           return this.s.musicOriginal;
       }
-    }
-    if (key === "artwork") {
-      return value === "1.4" ? this.s.artwork14 : this.s.artworkOriginal;
     }
     if (key === "map") {
       return value === "4d" ? this.s.map4d : this.s.mapOriginal;
@@ -16392,7 +16420,7 @@ async function boot() {
   const display = new Display(canvas);
   const settings = new SettingsStore();
   display.setAspect(settings.get("aspect"));
-  display.setQuality(settings.get("graphics"));
+  display.setQuality(graphicsPicture(settings.get("graphics")));
   let words = stringsFor(settings.get("language"));
   let sayStatus = () => words.loading;
   const setStatus = (line) => {
@@ -16409,7 +16437,7 @@ async function boot() {
     "SKEL.DAT"
   ]);
   const art14 = custom ?? browserFetcher(`${DATA_URL.replace(/prince1$/, "prince14")}`);
-  const fromDisc = settings.get("artwork") === "1.4" && custom === void 0 ? async (name) => ART_1_4.has(name) ? art14(name) : plain(name) : plain;
+  const fromDisc = graphicsRelease(settings.get("graphics")) === "1.4" && custom === void 0 ? async (name) => ART_1_4.has(name) ? art14(name) : plain(name) : plain;
   const fourD = settings.get("map") === "4d" && custom === void 0;
   const kirill = fourD ? browserFetcher(`${DATA_URL.replace(/prince1$/, "fourd")}`)("KIRILL.DAT") : void 0;
   const fetchFile = async (name) => {
@@ -16490,7 +16518,7 @@ async function boot() {
     })();
   };
   const onKidSprite = (id, x, y, flipped) => {
-    if (settings.get("graphics") !== "high") return;
+    if (graphicsPicture(settings.get("graphics")) !== "high") return;
     if (!kidArt.has(id)) {
       void fetchKid(id);
       return;
@@ -16672,7 +16700,7 @@ async function boot() {
         { effects, seamless: carry.seamless, text: gameText, onKidSprite }
       );
       const kidBank = game.scene.chtabs.kid?.palette.vga ?? [];
-      if (settings.get("graphics") === "high") prefetchKid();
+      if (graphicsPicture(settings.get("graphics")) === "high") prefetchKid();
       display.setKidHiRes(kidArt, kidSource, kidBank.flatMap((e) => [
         e.r << 2 | e.r >> 4,
         e.g << 2 | e.g >> 4,
@@ -17400,10 +17428,12 @@ async function boot() {
       relabelTheGame();
     },
     graphics: (value) => {
-      display.setQuality(value);
-      if (value === "high") prefetchKid();
+      const picture = graphicsPicture(value);
+      display.setQuality(picture);
+      if (picture === "high") prefetchKid();
       relabelTheGame();
     },
+    reload: () => window.location.reload(),
     music: (value) => {
       if (sound) sound.quality = musicVoice(value);
       setSoundRelease(musicRelease(value));

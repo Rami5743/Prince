@@ -49,7 +49,7 @@ async function open(stored: Record<string, string>) {
       window.localStorage.setItem('prince.settings.v2', JSON.stringify(s));
     } catch { /* a private window: the defaults then, which is the point */ }
   }, { language: 'en', text: 'original', graphics: 'original',
-       artwork: 'original', music: 'original', map: 'original', aspect: 'original-4-3', ...stored });
+       music: 'original', map: 'original', aspect: 'original-4-3', ...stored });
   await page.goto(`${base}/web/index.html`, { waitUntil: 'load' });
   await page.waitForFunction(
     () => typeof (window as never as { __princeSoundRelease?: unknown })
@@ -118,11 +118,67 @@ describe('the release the page plays', () => {
     });
     await page.goto(`${base}/web/index.html`, { waitUntil: 'load' });
     await page.waitForFunction('window.__princeReady === true', null, { timeout: 30_000 });
-    const picked = await page.evaluate(() => ['text', 'graphics', 'artwork', 'music']
+    const picked = await page.evaluate(() => ['text', 'graphics', 'music']
       .map((k) => (document.querySelector(`#opening-fields #setting-${k}`) as
         HTMLSelectElement | null)?.value));
-    expect(picked).toEqual(['high', 'high', '1.4', 'high-1.3']);
+    expect(picked).toEqual(['high', 'high-1.4', 'high-1.3']);
     expect(await release(page)).toBe('1.3');
+    await page.close();
+  }, 120_000);
+
+  /**
+   * The artwork was a menu of its own beside `graphics` for one
+   * version of the store, under the same key. It is one menu now, and
+   * a player who had chosen 1.4 keeps it.
+   */
+  it('folds a stored artwork choice into the graphics menu', async () => {
+    const page = await open({ graphics: 'high', artwork: '1.4' });
+    const value = await page.evaluate(() => (document.querySelector(
+      '#opening-fields #setting-graphics') as HTMLSelectElement).value);
+    expect(value).toBe('high-1.4');
+    // The panel offers only the release the page was loaded with: a
+    // level's sprites are built once when it loads.
+    const offered = await page.evaluate(() => [...(document.querySelector(
+      '#settings-fields #setting-graphics') as HTMLSelectElement).options]
+      .map((o) => `${o.value}:${o.disabled ? 'off' : 'on'}`));
+    expect(offered).toEqual(['original:off', '1.4:on', 'high:off', 'high-1.4:on']);
+    await page.close();
+  }, 120_000);
+
+  /**
+   * A release chosen on the opening page is read when the page loads,
+   * so choosing one the page was not loaded with loads it again -- and
+   * comes back with the choice, because it is already stored. Moving
+   * the picture half alone does not.
+   */
+  it('loads the page again when the opening page changes the release', async () => {
+    // Seeded once, not on every load, so the reload reads what was chosen.
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      try {
+        if (sessionStorage.getItem('seeded')) return;
+        sessionStorage.setItem('seeded', '1');
+        localStorage.removeItem('prince.settings.v1');
+        localStorage.setItem('prince.settings.v2', JSON.stringify({ graphics: 'original' }));
+      } catch { /* a private window */ }
+    });
+    await page.goto(`${base}/web/index.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector(
+      '#opening-fields #setting-graphics') !== null, null, { timeout: 30_000 });
+    const navigations: string[] = [];
+    page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations.push(f.url()); });
+    await page.selectOption('#opening-fields #setting-graphics', 'high');
+    await page.waitForTimeout(500);
+    expect(navigations).toEqual([]);
+    await Promise.all([
+      page.waitForEvent('load', { timeout: 30_000 }),
+      page.selectOption('#opening-fields #setting-graphics', 'high-1.4'),
+    ]);
+    await page.waitForFunction(() => document.querySelector(
+      '#opening-fields #setting-graphics') !== null, null, { timeout: 30_000 });
+    const value = await page.evaluate(() => (document.querySelector(
+      '#opening-fields #setting-graphics') as HTMLSelectElement).value);
+    expect(value).toBe('high-1.4');
     await page.close();
   }, 120_000);
 });

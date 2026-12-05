@@ -132,9 +132,8 @@ describe('the page around the game', () => {
     const there = await page.evaluate(() => ({
       settings: document.getElementById('panel-settings') !== null,
       tools: document.getElementById('panel-tools') !== null,
-      // Every setting but the map and the artwork, which the opening
-      // page alone offers: a level's sprites and its palette are built
-      // once when it loads, so a release cannot be swapped mid-level.
+      // Every setting but the map, which the opening page alone offers:
+      // a different map is a different game.
       fields: [...document.querySelectorAll('#settings-fields select')].map((s) => s.id),
       opening: [...document.querySelectorAll('#opening-fields select')].map((s) => s.id),
     }));
@@ -145,9 +144,9 @@ describe('the page around the game', () => {
       'setting-aspect',
     ]);
     expect(there.opening,
-      'the map and the artwork are chosen before the game begins').toEqual([
+      'the map is chosen before the game begins').toEqual([
       'setting-language', 'setting-text', 'setting-graphics',
-      'setting-artwork', 'setting-music', 'setting-map',
+      'setting-music', 'setting-map',
     ]);
   });
 
