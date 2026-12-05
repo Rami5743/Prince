@@ -141,7 +141,7 @@ describe('the game\'s sounds, in a browser', () => {
   }, 180000);
 
   /**
-   * And again at `quality: high`, which builds both of them
+   * And again in the rich voice -- `music: high` -- which builds both of them
    * differently.
    *
    * A recording is resampled with a line between the samples instead
@@ -152,10 +152,10 @@ describe('the game\'s sounds, in a browser', () => {
    * then be silent for the rest of the session -- which is exactly
    * how the exit door was lost for the whole life of the port.
    */
-  it('reads and plays every sound at `quality: high` as well', async () => {
+  it('reads and plays every sound in the rich voice as well', async () => {
     const indices = [...new Set(Object.values(soundids) as number[])]
       .filter((i) => i > 0).sort((a, b) => a - b);
-    await page.selectOption('#setting-quality', 'high');
+    await page.selectOption('#settings-fields #setting-music', 'high');
     await page.waitForTimeout(200);
     const silent = await page.evaluate(async (list) => {
       const w = window as unknown as {
@@ -180,7 +180,7 @@ describe('the game\'s sounds, in a browser', () => {
     }).__princeSoundFailures());
     expect(failed, `these would not read at high: ${JSON.stringify(failed)}`)
       .toEqual([]);
-    await page.selectOption('#setting-quality', 'original');
+    await page.selectOption('#settings-fields #setting-music', 'original');
     expect(consoleErrors, consoleErrors.join('\n')).toEqual([]);
   }, 180000);
 });

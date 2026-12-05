@@ -105,7 +105,7 @@ const ticks = (): Promise<number> => page.evaluate(() => (window as unknown as {
 }).__princeState()?.ticks ?? -1);
 
 async function set(value: string): Promise<void> {
-  await page.selectOption('#setting-quality', value);
+  await page.selectOption('#settings-fields #setting-graphics', value);
   await page.waitForTimeout(250);
 }
 

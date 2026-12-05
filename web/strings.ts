@@ -19,23 +19,28 @@ export interface Strings {
   readonly close: string;
 
   readonly language: string;
-  readonly quality: string;
+  readonly text: string;
   readonly graphics: string;
+  readonly artwork: string;
   readonly music: string;
   readonly map: string;
   readonly aspect: string;
 
   readonly languageEn: string;
   readonly languageHe: string;
-  readonly qualityOriginal: string;
-  readonly qualityHigh: string;
+  readonly textOriginal: string;
+  readonly textHigh: string;
+  readonly graphicsOriginal: string;
+  readonly graphicsHigh: string;
   readonly original: string;
   readonly mapOriginal: string;
   readonly map4d: string;
-  readonly graphicsOriginal: string;
-  readonly graphics14: string;
+  readonly artworkOriginal: string;
+  readonly artwork14: string;
   readonly musicOriginal: string;
   readonly music13: string;
+  readonly musicHigh: string;
+  readonly musicHigh13: string;
   readonly aspectCrt: string;
   readonly aspectSquare: string;
 
@@ -122,23 +127,28 @@ const EN: Strings = {
   close: 'Close',
 
   language: 'Language',
-  quality: 'Quality',
+  text: 'Text',
   graphics: 'Graphics',
+  artwork: 'Artwork version',
   music: 'Music',
   map: 'Map',
   aspect: 'Pixels',
 
   languageEn: 'English',
   languageHe: 'עברית',
-  qualityOriginal: 'Original',
-  qualityHigh: 'High',
+  textOriginal: 'Original',
+  textHigh: 'Crisp',
+  graphicsOriginal: 'Original',
+  graphicsHigh: 'Enhanced',
   original: 'Original',
   mapOriginal: "The game's own",
   map4d: '4-D Prince of Persia (1994)',
-  graphicsOriginal: 'As released (1.0)',
-  graphics14: 'Version 1.4',
+  artworkOriginal: 'As released (1.0)',
+  artwork14: 'Version 1.4',
   musicOriginal: 'As released (1.0)',
   music13: 'Version 1.3',
+  musicHigh: 'Enhanced (1.0)',
+  musicHigh13: 'Enhanced (1.3)',
   aspectCrt: '4:3, as on a CRT',
   aspectSquare: 'Square',
 
@@ -221,23 +231,28 @@ const HE: Strings = {
   close: 'סגירה',
 
   language: 'שפה',
-  quality: 'איכות',
+  text: 'טקסט',
   graphics: 'גרפיקה',
+  artwork: 'גרסת הציורים',
   music: 'מוזיקה',
   map: 'מפה',
   aspect: 'פיקסלים',
 
   languageEn: 'English',
   languageHe: 'עברית',
-  qualityOriginal: 'מקורית',
-  qualityHigh: 'גבוהה',
+  textOriginal: 'מקורי',
+  textHigh: 'חד',
+  graphicsOriginal: 'מקורית',
+  graphicsHigh: 'משופרת',
   original: 'מקורית',
   mapOriginal: 'של המשחק עצמו',
   map4d: '4-D Prince of Persia (1994)',
-  graphicsOriginal: 'כפי שיצא (1.0)',
-  graphics14: 'גרסה 1.4',
+  artworkOriginal: 'כפי שיצא (1.0)',
+  artwork14: 'גרסה 1.4',
   musicOriginal: 'כפי שיצא (1.0)',
   music13: 'גרסה 1.3',
+  musicHigh: 'משופרת (1.0)',
+  musicHigh13: 'משופרת (1.3)',
   aspectCrt: '4:3, כמו במסך קתודי',
   aspectSquare: 'מרובעים',
 

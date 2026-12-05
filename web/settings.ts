@@ -1,33 +1,53 @@
 /**
  * What the player has chosen, and how the rest of the page hears about it.
  *
- * Six settings, all of them stored in the browser so that a reload opens
- * on the same game the player left. Four of them can be changed while the
- * game is running; `map` and `graphics` cannot -- a different map is a
- * different game, and a level's sprites are built once when it loads --
- * so the opening page is the only place those two are offered.
+ * Seven settings, all of them stored in the browser so that a reload
+ * opens on the same game the player left. Five of them can be changed
+ * while the game is running; `map` and `artwork` cannot -- a different
+ * map is a different game, and a level's sprites are built once when it
+ * loads -- so the opening page is the only place those two are offered.
  *
  * **Nothing in `src/pop` reads any of this.** The engine is measured
  * against captures of a real PRINCE.EXE and must not learn that a player
  * has preferences: the language is a text table the shell hands to the
- * renderer, the quality is which pictures the renderer was given, and the
- * music is which device the sound player drives. The game plays the same
+ * renderer, `text` and `graphics` are which pictures the renderer was
+ * given, and the music is which device the sound player drives. The game plays the same
  * ticks whatever is chosen here, and `tools/dev/page-port.ts` goes on
  * requiring the page to draw the headless port's own picture.
  */
 
 export type Language = 'en' | 'he';
-export type Quality = 'original' | 'high';
-export type Graphics = 'original' | '1.4';
-export type Music = 'original' | '1.3';
+/** How the game's own words are drawn: the release's bitmap font, or crisp. */
+export type TextQuality = 'original' | 'high';
+/** The picture: the original's pixels, or upscaled with the Prince repainted. */
+export type Graphics = 'original' | 'high';
+/** Which release's artwork. */
+export type Artwork = 'original' | '1.4';
+/**
+ * The voice and the release of the sound, in one control: `original` and
+ * `1.3` play the release's plain voice, `high` and `high-1.3` the rich
+ * one, and the `1.3` in a name is that release's sound priorities.
+ */
+export type Music = 'original' | '1.3' | 'high' | 'high-1.3';
+export type SoundVoice = 'original' | 'high';
+export type SoundRelease = '1.0' | '1.3';
 export type MapChoice = 'original' | '4d';
 export type Aspect = 'original-4-3' | 'square-pixels';
 
 export interface Settings {
   /** The language of every word on the page and in the game. */
   language: Language;
-  /** `original` is the 320x200 the game shipped with. */
-  quality: Quality;
+  /**
+   * The words the game draws: `original` is the release's own bitmap
+   * font in the 320x200 surface, `high` a vector face on a canvas of
+   * its own. It touches nothing else.
+   */
+  text: TextQuality;
+  /**
+   * The picture: `original` is the 320x200 the game shipped with,
+   * `high` the upscaled picture with the repainted Prince over it.
+   */
+  graphics: Graphics;
   /**
    * Which release's artwork. `original` is 1.0; `1.4` is the last DOS
    * release's own `VDUNGEON`, `VPALACE`, `TITLE`, `SKEL` and
@@ -35,12 +55,13 @@ export interface Settings {
    * is byte for byte 1.0's. Like `map`, it is chosen before the game
    * starts, because a level's sprites are built once when it loads.
    */
-  graphics: Graphics;
+  artwork: Artwork;
   /**
-   * Which DOS release's sound rules. `original` is 1.0, the release
-   * every measurement in this project is taken against; `1.3` is the
-   * three bytes the later release moved. It is the same at either
-   * quality: the quality is the voice, this is which sound wins.
+   * The sound: which voice plays it and which DOS release's rules pick
+   * the sound that wins a tick. 1.0 is the release every measurement in
+   * this project is taken against; 1.3 is the three bytes the later
+   * release moved. The two halves are read with `musicVoice` and
+   * `musicRelease`.
    */
   music: Music;
   /**
@@ -56,8 +77,9 @@ export interface Settings {
 
 export const DEFAULTS: Settings = {
   language: 'en',
-  quality: 'original',
+  text: 'original',
   graphics: 'original',
+  artwork: 'original',
   music: 'original',
   map: 'original',
   aspect: 'original-4-3',
@@ -66,14 +88,47 @@ export const DEFAULTS: Settings = {
 /** The values each setting may take, in the order they are offered. */
 export const CHOICES = {
   language: ['en', 'he'],
-  quality: ['original', 'high'],
-  graphics: ['original', '1.4'],
-  music: ['original', '1.3'],
+  text: ['original', 'high'],
+  graphics: ['original', 'high'],
+  artwork: ['original', '1.4'],
+  music: ['original', '1.3', 'high', 'high-1.3'],
   map: ['original', '4d'],
   aspect: ['original-4-3', 'square-pixels'],
 } as const satisfies { [K in keyof Settings]: readonly Settings[K][] };
 
-const KEY = 'prince.settings.v1';
+/** The voice half of `music`. */
+export function musicVoice(music: Music): SoundVoice {
+  return music === 'high' || music === 'high-1.3' ? 'high' : 'original';
+}
+
+/** The release half of `music`. */
+export function musicRelease(music: Music): SoundRelease {
+  return music === '1.3' || music === 'high-1.3' ? '1.3' : '1.0';
+}
+
+const KEY = 'prince.settings.v2';
+/**
+ * The first version, where one `quality` drove the words, the picture
+ * and the voice, and `graphics` was the artwork's release. It is read
+ * once, when there is nothing under `KEY`, so a returning player keeps
+ * what they chose.
+ */
+const KEY_V1 = 'prince.settings.v1';
+
+/** A first-version object in this version's terms. */
+export function fromV1(raw: unknown): Partial<Settings> {
+  if (typeof raw !== 'object' || raw === null) return {};
+  const old = raw as Record<string, unknown>;
+  const high = old.quality === 'high';
+  const r13 = old.music === '1.3';
+  const out: Record<string, unknown> = { ...old };
+  delete out.quality;
+  out.text = high ? 'high' : 'original';
+  out.graphics = high ? 'high' : 'original';
+  out.artwork = old.graphics === '1.4' ? '1.4' : 'original';
+  out.music = high ? (r13 ? 'high-1.3' : 'high') : (r13 ? '1.3' : 'original');
+  return out as Partial<Settings>;
+}
 
 /** A setting the storage does not recognise is the default, not a crash. */
 function clean(raw: unknown): Settings {
@@ -134,7 +189,9 @@ export class SettingsStore {
 function read(): Partial<Settings> {
   try {
     const text = window.localStorage.getItem(KEY);
-    return text === null ? {} : (JSON.parse(text) as Partial<Settings>);
+    if (text !== null) return JSON.parse(text) as Partial<Settings>;
+    const old = window.localStorage.getItem(KEY_V1);
+    return old === null ? {} : fromV1(JSON.parse(old));
   } catch {
     return {};
   }

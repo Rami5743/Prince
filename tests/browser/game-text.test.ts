@@ -1,11 +1,11 @@
 /**
- * The language and the quality, in the page the player plays.
+ * The language and the text setting, in the page the player plays.
  *
  * `tests/render/game-text.test.ts` pins the words and the glyphs. This
  * is the other half and it can only be done in a browser: that the
  * setting reaches the game's own screen, that it reaches it **without
  * a reload and without the game taking a tick**, and that
- * `quality: high` draws on a second canvas at the canvas's own
+ * `text: high` draws on a second canvas at the canvas's own
  * resolution rather than into the 320 by 200 the digests read.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -61,7 +61,7 @@ afterAll(async () => {
 /**
  * The strip under the room, off the very canvas the player looks at.
  *
- * The canvas is 320 wide at `quality: original` and three or six
+ * The canvas is 320 wide at `graphics: original` and three or six
  * times that at `high` -- `Display` gives the picture more pixels of
  * its own art there -- so the rectangle is asked for in the game's
  * coordinates and multiplied by whatever the canvas turns out to be.
@@ -121,7 +121,7 @@ async function set(key: string, value: string): Promise<void> {
 describe('the game text, in the page', () => {
   it('draws the strip in English to begin with', async () => {
     await set('language', 'en');
-    await set('quality', 'original');
+    await set('text', 'original');
     await showAndHold(3);
     const { lit } = await strip();
     // `LEVEL 3` is up: 41 pixels wide and seven rows tall, so a few
@@ -149,7 +149,7 @@ describe('the game text, in the page', () => {
   });
 
   it('empties the 320x200 strip and draws on a second canvas at `high`', async () => {
-    await set('quality', 'high');
+    await set('text', 'high');
     await page.waitForTimeout(200);
     const { lit } = await strip();
     expect(lit, 'nothing is blitted into the game surface').toBe(0);
@@ -252,8 +252,8 @@ describe('the game text, in the page', () => {
     expect(ink.bottom, 'and nothing past the last row').toBeLessThan(200);
   });
 
-  it('puts the bitmap words back when the quality goes back', async () => {
-    await set('quality', 'original');
+  it('puts the bitmap words back when the text goes back', async () => {
+    await set('text', 'original');
     await page.waitForTimeout(200);
     const { lit } = await strip();
     expect(lit).toBeGreaterThan(50);
@@ -265,6 +265,32 @@ describe('the game text, in the page', () => {
       return n;
     });
     expect(ink, 'and takes the crisp ones away').toBe(0);
+  });
+
+  /**
+   * The text setting is the words and nothing else, and the graphics
+   * setting is the picture and nothing else: each one moved alone has
+   * to leave the other half exactly where it was.
+   */
+  it('moves the words alone, and the graphics move the picture alone', async () => {
+    const look = (): Promise<{ width: number; rendering: string }> => page.evaluate(() => {
+      const c = document.getElementById('screen') as HTMLCanvasElement;
+      return { width: c.width, rendering: getComputedStyle(c).imageRendering };
+    });
+    await set('graphics', 'original');
+    await set('text', 'high');
+    expect(await look(), 'crisp words, the original picture')
+      .toEqual({ width: 320, rendering: 'pixelated' });
+    expect((await strip()).lit, 'and still no bitmap words').toBe(0);
+
+    await set('text', 'original');
+    await set('graphics', 'high');
+    const big = await look();
+    expect(big.width, 'the picture is upscaled').toBeGreaterThan(320);
+    expect(big.rendering).not.toBe('pixelated');
+    expect((await strip()).lit, 'and the words are still the bitmap font')
+      .toBeGreaterThan(50);
+    await set('graphics', 'original');
   });
 
   it('says nothing to the console through any of it', () => {

@@ -53,9 +53,9 @@ async function visit(quality: string, settle = 4000): Promise<Run> {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript((q) => {
     try {
-      localStorage.setItem('prince.settings.v1', JSON.stringify({
-        language: 'en', quality: q, graphics: 'original', music: 'original',
-        map: 'original', aspect: 'original-4-3',
+      localStorage.setItem('prince.settings.v2', JSON.stringify({
+        language: 'en', text: 'original', graphics: q, artwork: 'original',
+        music: 'original', map: 'original', aspect: 'original-4-3',
       }));
     } catch { /* a private window: the defaults stand */ }
   }, quality);

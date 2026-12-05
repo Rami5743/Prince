@@ -141,12 +141,13 @@ describe('the page around the game', () => {
     expect(there.settings).toBe(true);
     expect(there.tools).toBe(true);
     expect(there.fields).toEqual([
-      'setting-language', 'setting-quality', 'setting-music', 'setting-aspect',
+      'setting-language', 'setting-text', 'setting-graphics', 'setting-music',
+      'setting-aspect',
     ]);
     expect(there.opening,
       'the map and the artwork are chosen before the game begins').toEqual([
-      'setting-language', 'setting-quality', 'setting-graphics',
-      'setting-music', 'setting-map',
+      'setting-language', 'setting-text', 'setting-graphics',
+      'setting-artwork', 'setting-music', 'setting-map',
     ]);
   });
 
@@ -173,7 +174,7 @@ describe('the page around the game', () => {
   it('keeps what was chosen for the next visit', async () => {
     await page.selectOption('#setting-aspect', 'square-pixels');
     const stored = await page.evaluate(() =>
-      window.localStorage.getItem('prince.settings.v1'));
+      window.localStorage.getItem('prince.settings.v2'));
     expect(stored).toContain('square-pixels');
     await page.selectOption('#setting-aspect', 'original-4-3');
   });

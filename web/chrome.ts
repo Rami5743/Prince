@@ -11,8 +11,8 @@
  * caller passes in; what a control *offers* comes from `settings.ts`.
  */
 import {
-  CHOICES, type Aspect, type Language, type Music, type Quality, type Settings,
-  type SettingsStore,
+  CHOICES, type Aspect, type Graphics, type Language, type Music, type Settings,
+  type SettingsStore, type TextQuality,
 } from './settings.ts';
 import { stringsFor, type Strings } from './strings.ts';
 import { readSlot, SLOTS, type SaveGame } from './savegame.ts';
@@ -22,8 +22,11 @@ export interface ChromeHooks {
   begin(): void;
   aspect(value: Aspect): void;
   language(value: Language): void;
-  quality(value: Quality): void;
-  /** Which release's sound rules. */
+  /** How the game's own words are drawn, and nothing else. */
+  text(value: TextQuality): void;
+  /** The picture: the upscaler and the repainted Prince. */
+  graphics(value: Graphics): void;
+  /** The sound's voice and which release's rules pick it. */
   music(value: Music): void;
   /** Returns true if a recording is running after the click. */
   toggleRecording(): boolean;
@@ -32,9 +35,12 @@ export interface ChromeHooks {
 }
 
 /** The settings offered in both places, in the order they are shown. */
-const OPENING_FIELDS = ['language', 'quality', 'graphics', 'music', 'map'] as const;
-/** `map` is not among them: a different map is a different game. */
-const PANEL_FIELDS = ['language', 'quality', 'music', 'aspect'] as const;
+const OPENING_FIELDS = ['language', 'text', 'graphics', 'artwork', 'music', 'map'] as const;
+/**
+ * `map` and `artwork` are not among them: a different map is a
+ * different game, and a level's sprites are built once when it loads.
+ */
+const PANEL_FIELDS = ['language', 'text', 'graphics', 'music', 'aspect'] as const;
 
 export class Chrome {
   private readonly settings: SettingsStore;
@@ -274,7 +280,8 @@ export class Chrome {
       if (!this.settings.set(key, value)) return;
       if (key === 'aspect') this.hooks.aspect(value as Aspect);
       if (key === 'language') this.hooks.language(value as Language);
-      if (key === 'quality') this.hooks.quality(value as Quality);
+      if (key === 'text') this.hooks.text(value as TextQuality);
+      if (key === 'graphics') this.hooks.graphics(value as Graphics);
       if (key === 'music') this.hooks.music(value as Music);
     };
     label.append(name, select);
@@ -284,8 +291,9 @@ export class Chrome {
   private labelOf(key: keyof Settings): string {
     switch (key) {
       case 'language': return this.s.language;
-      case 'quality': return this.s.quality;
+      case 'text': return this.s.text;
       case 'graphics': return this.s.graphics;
+      case 'artwork': return this.s.artwork;
       case 'music': return this.s.music;
       case 'map': return this.s.map;
       case 'aspect': return this.s.aspect;
@@ -294,17 +302,25 @@ export class Chrome {
 
   private optionOf(key: keyof Settings, value: string): string {
     if (key === 'language') return value === 'he' ? this.s.languageHe : this.s.languageEn;
-    if (key === 'quality') {
-      return value === 'high' ? this.s.qualityHigh : this.s.qualityOriginal;
+    if (key === 'text') {
+      return value === 'high' ? this.s.textHigh : this.s.textOriginal;
+    }
+    if (key === 'graphics') {
+      return value === 'high' ? this.s.graphicsHigh : this.s.graphicsOriginal;
     }
     if (key === 'aspect') {
       return value === 'square-pixels' ? this.s.aspectSquare : this.s.aspectCrt;
     }
     if (key === 'music') {
-      return value === '1.3' ? this.s.music13 : this.s.musicOriginal;
+      switch (value) {
+        case '1.3': return this.s.music13;
+        case 'high': return this.s.musicHigh;
+        case 'high-1.3': return this.s.musicHigh13;
+        default: return this.s.musicOriginal;
+      }
     }
-    if (key === 'graphics') {
-      return value === '1.4' ? this.s.graphics14 : this.s.graphicsOriginal;
+    if (key === 'artwork') {
+      return value === '1.4' ? this.s.artwork14 : this.s.artworkOriginal;
     }
     if (key === 'map') {
       return value === '4d' ? this.s.map4d : this.s.mapOriginal;

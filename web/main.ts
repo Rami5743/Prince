@@ -35,7 +35,7 @@ import { GameText } from '../src/render/text.ts';
 import { KidHiRes, KID_HIRES_DIR, KID_SWORD_DIR, KID_FIRST_SPRITE, KID_SPRITE_COUNT,
   type KidSprite } from '../src/render/kid-hires.ts';
 import { readFont } from '../src/render/font.ts';
-import { SettingsStore } from './settings.ts';
+import { SettingsStore, musicRelease, musicVoice } from './settings.ts';
 import { Chrome } from './chrome.ts';
 import { stringsFor } from './strings.ts';
 import {
@@ -75,10 +75,10 @@ async function boot(): Promise<void> {
    */
   const settings = new SettingsStore();
   display.setAspect(settings.get('aspect'));
-  // The picture's own quality, which the player may have chosen on a
-  // previous visit: the canvas is given more pixels before the first
-  // frame is drawn rather than after it.
-  display.setQuality(settings.get('quality'));
+  // The picture, which the player may have chosen on a previous visit:
+  // the canvas is given more pixels before the first frame is drawn
+  // rather than after it.
+  display.setQuality(settings.get('graphics'));
   /**
    * The page's own words, kept here as well as in the chrome.
    *
@@ -123,7 +123,7 @@ async function boot(): Promise<void> {
     'PRINCE.DAT', 'TITLE.DAT', 'VDUNGEON.DAT', 'VPALACE.DAT', 'SKEL.DAT',
   ]);
   const art14 = custom ?? browserFetcher(`${DATA_URL.replace(/prince1$/, 'prince14')}`);
-  const fromDisc = settings.get('graphics') === '1.4' && custom === undefined
+  const fromDisc = settings.get('artwork') === '1.4' && custom === undefined
     ? async (name: string): Promise<Uint8Array> => (ART_1_4.has(name)
       ? art14(name)
       : plain(name))
@@ -163,12 +163,12 @@ async function boot(): Promise<void> {
    */
   const gameText = new GameText(readFont(exe), {
     language: settings.get('language'),
-    quality: settings.get('quality'),
+    quality: settings.get('text'),
   });
   display.setTextSource(() => gameText.overlay);
 
   /**
-   * The repainted Prince: `graphics/kid-10x/`, drawn at `high`.
+   * The repainted Prince: `graphics/kid-10x/`, drawn at `graphics: high`.
    *
    * 219 sprites painted at ten times the original's size, each one
    * exactly ten times its own frame, from the `gpt` branch. The
@@ -186,7 +186,7 @@ async function boot(): Promise<void> {
    * the whole first few seconds of play flickers between the painted
    * Prince and the blocky one.
    *
-   * So at `quality: high` the 219 are **read in behind the play**,
+   * So at `graphics: high` the 219 are **read in behind the play**,
    * eight at a time, in id order -- which is the order the game needs
    * them in, 401 being the standing frames. One is 44 KiB and the set
    * is nine and a half megabytes. At `original` not one is asked
@@ -277,7 +277,7 @@ async function boot(): Promise<void> {
     })();
   };
   const onKidSprite = (id: number, x: number, y: number, flipped: boolean): void => {
-    if (settings.get('quality') !== 'high') return;
+    if (settings.get('graphics') !== 'high') return;
     if (!kidArt.has(id)) { void fetchKid(id); return; }
     kidDrawn.push({ id, x, y, flipped });
   };
@@ -304,13 +304,13 @@ async function boot(): Promise<void> {
       const Context = Ctor.AudioContext ?? Ctor.webkitAudioContext;
       if (!Context) return;
       sound = new SoundPlayer(assets, new Context());
-      // The sound's own half of `quality`, which the player may have
-      // chosen before ever touching the page.
-      sound.quality = settings.get('quality');
-      // And the sound's other half, which is not a quality at all:
-      // `original` is 1.0's two tables and `1.3` is the three bytes
-      // the later release moved. It is the same at either quality.
-      setSoundRelease(settings.get('music') === '1.3' ? '1.3' : '1.0');
+      // The voice half of `music`, which the player may have chosen
+      // before ever touching the page.
+      sound.quality = musicVoice(settings.get('music'));
+      // And its other half, which is not a voice at all: 1.0's two
+      // tables, or the three bytes the later release moved. It is the
+      // same in either voice.
+      setSoundRelease(musicRelease(settings.get('music')));
       /**
        * Every index the game ever raises, read in behind the play.
        *
@@ -637,7 +637,7 @@ async function boot(): Promise<void> {
       // `KID.DAT`'s own sixteen, DAC-expanded: what `fadeOf` reads
       // the live palette against, so a fade fades the painting too.
       const kidBank = game.scene.chtabs.kid?.palette.vga ?? [];
-      if (settings.get('quality') === 'high') prefetchKid();
+      if (settings.get('graphics') === 'high') prefetchKid();
       display.setKidHiRes(kidArt, kidSource, kidBank
         .flatMap((e) => [(e.r << 2) | (e.r >> 4), (e.g << 2) | (e.g >> 4),
           (e.b << 2) | (e.b >> 4)]));
@@ -1788,7 +1788,7 @@ async function boot(): Promise<void> {
    * once instead of asking them to press a key as well.
    */
   /**
-   * The language or the quality moved while the game was on the screen.
+   * The language or the text moved while the game was on the screen.
    *
    * The words the game draws are put on the screen once, by
    * `display_text_bottom` or by a story screen, and they stay there
@@ -1830,22 +1830,25 @@ async function boot(): Promise<void> {
       status.textContent = sayStatus();
       relabelTheGame();
     },
-    quality: (value) => {
+    text: (value) => {
+      // The words alone: a vector face on a second canvas at `high`.
       gameText.quality = value;
-      // The words, the picture and the sound are three answers to
-      // the same setting: the words get a vector face on a second
-      // canvas, the picture gets more pixels of its own art, and the
-      // tunes get the shape the hardware's voice had.
+      relabelTheGame();
+    },
+    graphics: (value) => {
+      // The picture: more pixels of its own art, and the repainted
+      // Prince over it.
       display.setQuality(value);
       if (value === 'high') prefetchKid();
-      if (sound) sound.quality = value;
       relabelTheGame();
     },
     music: (value) => {
-      // Which sound wins a tick, not which voice plays it: the tables
-      // live in the renderer and the engine reads them through
-      // `soundPriority`, so nothing in `src/pop` learns of the choice.
-      setSoundRelease(value === '1.3' ? '1.3' : '1.0');
+      // The voice -- the shape the hardware's voice had -- and which
+      // sound wins a tick. The tables live in the renderer and the
+      // engine reads them through `soundPriority`, so nothing in
+      // `src/pop` learns of the choice.
+      if (sound) sound.quality = musicVoice(value);
+      setSoundRelease(musicRelease(value));
     },
     toggleRecording,
     save: (slot) => {

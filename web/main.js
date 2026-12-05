@@ -15638,21 +15638,43 @@ function levelsDatWithFourD(original, kirill) {
 // web/settings.ts
 var DEFAULTS = {
   language: "en",
-  quality: "original",
+  text: "original",
   graphics: "original",
+  artwork: "original",
   music: "original",
   map: "original",
   aspect: "original-4-3"
 };
 var CHOICES = {
   language: ["en", "he"],
-  quality: ["original", "high"],
-  graphics: ["original", "1.4"],
-  music: ["original", "1.3"],
+  text: ["original", "high"],
+  graphics: ["original", "high"],
+  artwork: ["original", "1.4"],
+  music: ["original", "1.3", "high", "high-1.3"],
   map: ["original", "4d"],
   aspect: ["original-4-3", "square-pixels"]
 };
-var KEY = "prince.settings.v1";
+function musicVoice(music) {
+  return music === "high" || music === "high-1.3" ? "high" : "original";
+}
+function musicRelease(music) {
+  return music === "1.3" || music === "high-1.3" ? "1.3" : "1.0";
+}
+var KEY = "prince.settings.v2";
+var KEY_V1 = "prince.settings.v1";
+function fromV1(raw) {
+  if (typeof raw !== "object" || raw === null) return {};
+  const old = raw;
+  const high = old.quality === "high";
+  const r13 = old.music === "1.3";
+  const out2 = { ...old };
+  delete out2.quality;
+  out2.text = high ? "high" : "original";
+  out2.graphics = high ? "high" : "original";
+  out2.artwork = old.graphics === "1.4" ? "1.4" : "original";
+  out2.music = high ? r13 ? "high-1.3" : "high" : r13 ? "1.3" : "original";
+  return out2;
+}
 function clean(raw) {
   const out2 = { ...DEFAULTS };
   if (typeof raw !== "object" || raw === null) return out2;
@@ -15697,7 +15719,9 @@ var SettingsStore = class {
 function read() {
   try {
     const text2 = window.localStorage.getItem(KEY);
-    return text2 === null ? {} : JSON.parse(text2);
+    if (text2 !== null) return JSON.parse(text2);
+    const old = window.localStorage.getItem(KEY_V1);
+    return old === null ? {} : fromV1(JSON.parse(old));
   } catch {
     return {};
   }
@@ -15719,22 +15743,27 @@ var EN = {
   tools: "Tools",
   close: "Close",
   language: "Language",
-  quality: "Quality",
+  text: "Text",
   graphics: "Graphics",
+  artwork: "Artwork version",
   music: "Music",
   map: "Map",
   aspect: "Pixels",
   languageEn: "English",
   languageHe: "\u05E2\u05D1\u05E8\u05D9\u05EA",
-  qualityOriginal: "Original",
-  qualityHigh: "High",
+  textOriginal: "Original",
+  textHigh: "Crisp",
+  graphicsOriginal: "Original",
+  graphicsHigh: "Enhanced",
   original: "Original",
   mapOriginal: "The game's own",
   map4d: "4-D Prince of Persia (1994)",
-  graphicsOriginal: "As released (1.0)",
-  graphics14: "Version 1.4",
+  artworkOriginal: "As released (1.0)",
+  artwork14: "Version 1.4",
   musicOriginal: "As released (1.0)",
   music13: "Version 1.3",
+  musicHigh: "Enhanced (1.0)",
+  musicHigh13: "Enhanced (1.3)",
   aspectCrt: "4:3, as on a CRT",
   aspectSquare: "Square",
   record: "Record keys",
@@ -15806,22 +15835,27 @@ var HE = {
   tools: "\u05DB\u05DC\u05D9\u05DD",
   close: "\u05E1\u05D2\u05D9\u05E8\u05D4",
   language: "\u05E9\u05E4\u05D4",
-  quality: "\u05D0\u05D9\u05DB\u05D5\u05EA",
+  text: "\u05D8\u05E7\u05E1\u05D8",
   graphics: "\u05D2\u05E8\u05E4\u05D9\u05E7\u05D4",
+  artwork: "\u05D2\u05E8\u05E1\u05EA \u05D4\u05E6\u05D9\u05D5\u05E8\u05D9\u05DD",
   music: "\u05DE\u05D5\u05D6\u05D9\u05E7\u05D4",
   map: "\u05DE\u05E4\u05D4",
   aspect: "\u05E4\u05D9\u05E7\u05E1\u05DC\u05D9\u05DD",
   languageEn: "English",
   languageHe: "\u05E2\u05D1\u05E8\u05D9\u05EA",
-  qualityOriginal: "\u05DE\u05E7\u05D5\u05E8\u05D9\u05EA",
-  qualityHigh: "\u05D2\u05D1\u05D5\u05D4\u05D4",
+  textOriginal: "\u05DE\u05E7\u05D5\u05E8\u05D9",
+  textHigh: "\u05D7\u05D3",
+  graphicsOriginal: "\u05DE\u05E7\u05D5\u05E8\u05D9\u05EA",
+  graphicsHigh: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA",
   original: "\u05DE\u05E7\u05D5\u05E8\u05D9\u05EA",
   mapOriginal: "\u05E9\u05DC \u05D4\u05DE\u05E9\u05D7\u05E7 \u05E2\u05E6\u05DE\u05D5",
   map4d: "4-D Prince of Persia (1994)",
-  graphicsOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
-  graphics14: "\u05D2\u05E8\u05E1\u05D4 1.4",
+  artworkOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
+  artwork14: "\u05D2\u05E8\u05E1\u05D4 1.4",
   musicOriginal: "\u05DB\u05E4\u05D9 \u05E9\u05D9\u05E6\u05D0 (1.0)",
   music13: "\u05D2\u05E8\u05E1\u05D4 1.3",
+  musicHigh: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.0)",
+  musicHigh13: "\u05DE\u05E9\u05D5\u05E4\u05E8\u05EA (1.3)",
   aspectCrt: "4:3, \u05DB\u05DE\u05D5 \u05D1\u05DE\u05E1\u05DA \u05E7\u05EA\u05D5\u05D3\u05D9",
   aspectSquare: "\u05DE\u05E8\u05D5\u05D1\u05E2\u05D9\u05DD",
   record: "\u05D4\u05E7\u05DC\u05D8\u05EA \u05DE\u05E7\u05E9\u05D9\u05DD",
@@ -16063,8 +16097,8 @@ function writeSlot(n, save) {
 }
 
 // web/chrome.ts
-var OPENING_FIELDS = ["language", "quality", "graphics", "music", "map"];
-var PANEL_FIELDS = ["language", "quality", "music", "aspect"];
+var OPENING_FIELDS = ["language", "text", "graphics", "artwork", "music", "map"];
+var PANEL_FIELDS = ["language", "text", "graphics", "music", "aspect"];
 var Chrome = class {
   settings;
   hooks;
@@ -16279,7 +16313,8 @@ var Chrome = class {
       if (!this.settings.set(key, value)) return;
       if (key === "aspect") this.hooks.aspect(value);
       if (key === "language") this.hooks.language(value);
-      if (key === "quality") this.hooks.quality(value);
+      if (key === "text") this.hooks.text(value);
+      if (key === "graphics") this.hooks.graphics(value);
       if (key === "music") this.hooks.music(value);
     };
     label.append(name, select);
@@ -16289,10 +16324,12 @@ var Chrome = class {
     switch (key) {
       case "language":
         return this.s.language;
-      case "quality":
-        return this.s.quality;
+      case "text":
+        return this.s.text;
       case "graphics":
         return this.s.graphics;
+      case "artwork":
+        return this.s.artwork;
       case "music":
         return this.s.music;
       case "map":
@@ -16303,17 +16340,29 @@ var Chrome = class {
   }
   optionOf(key, value) {
     if (key === "language") return value === "he" ? this.s.languageHe : this.s.languageEn;
-    if (key === "quality") {
-      return value === "high" ? this.s.qualityHigh : this.s.qualityOriginal;
+    if (key === "text") {
+      return value === "high" ? this.s.textHigh : this.s.textOriginal;
+    }
+    if (key === "graphics") {
+      return value === "high" ? this.s.graphicsHigh : this.s.graphicsOriginal;
     }
     if (key === "aspect") {
       return value === "square-pixels" ? this.s.aspectSquare : this.s.aspectCrt;
     }
     if (key === "music") {
-      return value === "1.3" ? this.s.music13 : this.s.musicOriginal;
+      switch (value) {
+        case "1.3":
+          return this.s.music13;
+        case "high":
+          return this.s.musicHigh;
+        case "high-1.3":
+          return this.s.musicHigh13;
+        default:
+          return this.s.musicOriginal;
+      }
     }
-    if (key === "graphics") {
-      return value === "1.4" ? this.s.graphics14 : this.s.graphicsOriginal;
+    if (key === "artwork") {
+      return value === "1.4" ? this.s.artwork14 : this.s.artworkOriginal;
     }
     if (key === "map") {
       return value === "4d" ? this.s.map4d : this.s.mapOriginal;
@@ -16343,7 +16392,7 @@ async function boot() {
   const display = new Display(canvas);
   const settings = new SettingsStore();
   display.setAspect(settings.get("aspect"));
-  display.setQuality(settings.get("quality"));
+  display.setQuality(settings.get("graphics"));
   let words = stringsFor(settings.get("language"));
   let sayStatus = () => words.loading;
   const setStatus = (line) => {
@@ -16360,7 +16409,7 @@ async function boot() {
     "SKEL.DAT"
   ]);
   const art14 = custom ?? browserFetcher(`${DATA_URL.replace(/prince1$/, "prince14")}`);
-  const fromDisc = settings.get("graphics") === "1.4" && custom === void 0 ? async (name) => ART_1_4.has(name) ? art14(name) : plain(name) : plain;
+  const fromDisc = settings.get("artwork") === "1.4" && custom === void 0 ? async (name) => ART_1_4.has(name) ? art14(name) : plain(name) : plain;
   const fourD = settings.get("map") === "4d" && custom === void 0;
   const kirill = fourD ? browserFetcher(`${DATA_URL.replace(/prince1$/, "fourd")}`)("KIRILL.DAT") : void 0;
   const fetchFile = async (name) => {
@@ -16374,7 +16423,7 @@ async function boot() {
   const exe = await fetchFile("UNCRKD.EXE");
   const gameText = new GameText(readFont(exe), {
     language: settings.get("language"),
-    quality: settings.get("quality")
+    quality: settings.get("text")
   });
   display.setTextSource(() => gameText.overlay);
   const kidArt = new KidHiRes();
@@ -16441,7 +16490,7 @@ async function boot() {
     })();
   };
   const onKidSprite = (id, x, y, flipped) => {
-    if (settings.get("quality") !== "high") return;
+    if (settings.get("graphics") !== "high") return;
     if (!kidArt.has(id)) {
       void fetchKid(id);
       return;
@@ -16461,8 +16510,8 @@ async function boot() {
       const Context = Ctor.AudioContext ?? Ctor.webkitAudioContext;
       if (!Context) return;
       sound = new SoundPlayer(assets, new Context());
-      sound.quality = settings.get("quality");
-      setSoundRelease(settings.get("music") === "1.3" ? "1.3" : "1.0");
+      sound.quality = musicVoice(settings.get("music"));
+      setSoundRelease(musicRelease(settings.get("music")));
       const ALL_SOUNDS = Array.from({ length: 57 }, (_, i) => i);
       void sound.preloadAll([
         ...Object.values(SOUND),
@@ -16623,7 +16672,7 @@ async function boot() {
         { effects, seamless: carry.seamless, text: gameText, onKidSprite }
       );
       const kidBank = game.scene.chtabs.kid?.palette.vga ?? [];
-      if (settings.get("quality") === "high") prefetchKid();
+      if (settings.get("graphics") === "high") prefetchKid();
       display.setKidHiRes(kidArt, kidSource, kidBank.flatMap((e) => [
         e.r << 2 | e.r >> 4,
         e.g << 2 | e.g >> 4,
@@ -17346,15 +17395,18 @@ async function boot() {
       status.textContent = sayStatus();
       relabelTheGame();
     },
-    quality: (value) => {
+    text: (value) => {
       gameText.quality = value;
+      relabelTheGame();
+    },
+    graphics: (value) => {
       display.setQuality(value);
       if (value === "high") prefetchKid();
-      if (sound) sound.quality = value;
       relabelTheGame();
     },
     music: (value) => {
-      setSoundRelease(value === "1.3" ? "1.3" : "1.0");
+      if (sound) sound.quality = musicVoice(value);
+      setSoundRelease(musicRelease(value));
     },
     toggleRecording,
     save: (slot2) => {
