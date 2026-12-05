@@ -24,11 +24,11 @@ the rest of what it changed to the picture go under a new graphics
 setting, and that it be called Text (טקסט) for what it does. Then that
 the graphics and the artwork version be **one menu**, Graphics
 (גרפיקה), and then that of its two enhanced values **only Enhanced
-(1.4) be kept**. The settings are now:
+(1.4) be kept**, labelled simply Enhanced (משופרת). The settings are now:
 
     text       Original | Crisp                     טקסט     מקורי | חד
     graphics   As released (1.0) | Version 1.4 |    גרפיקה   כפי שיצא (1.0) | גרסה 1.4 |
-               Enhanced (1.4)                                משופרת (1.4)
+               Enhanced                                      משופרת
     music      1.0 | 1.3 | Enhanced (1.0) | Enhanced (1.3)
 
 * `text` is `GameText.quality`: the bitmap font in the surface, or the

@@ -154,7 +154,7 @@ describe('the release the page plays', () => {
       '#settings-fields #setting-graphics') as HTMLSelectElement).options]
       .map((o) => `${o.value}:${o.textContent}:${o.disabled ? 'off' : 'on'}`));
     expect(offered).toEqual([
-      'original:As released (1.0):on', '1.4:Version 1.4:on', 'high-1.4:Enhanced (1.4):on',
+      'original:As released (1.0):on', '1.4:Version 1.4:on', 'high-1.4:Enhanced:on',
     ]);
     await page.close();
   }, 120_000);
